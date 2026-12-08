@@ -1,6 +1,6 @@
-﻿
-using SupportPilot.Application.Abstractions.Persistence;
+﻿using SupportPilot.Application.Abstractions.Persistence;
 using SupportPilot.Application.Common.Results;
+using SupportPilot.Core.Enums;
 
 namespace SupportPilot.Application.Features.Tickets.GetTicketById;
 
@@ -15,19 +15,46 @@ public sealed class GetTicketByIdService
 
     public async Task<Result<GetTicketByIdResponse>> ExecuteAsync(
         Guid id,
+        Guid requesterId,
+        UserRole requesterRole,
         CancellationToken cancellationToken = default)
     {
-        if (id == Guid.Empty)
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (id == Guid.Empty || requesterId == Guid.Empty)
+        {
             return Result<GetTicketByIdResponse>.Failure(
-                "Geçersiz ticket kimliği.");
+                "Geçersiz kimlik bilgisi.");
+        }
 
         var ticket = await _ticketRepository.GetByIdAsync(
             id,
             cancellationToken);
 
         if (ticket is null)
+        {
             return Result<GetTicketByIdResponse>.Failure(
-                "Ticket bulunamadı.");
+                "Ticket bulunamadı veya erişim izniniz yok.");
+        }
+
+        var hasAccess = requesterRole switch
+        {
+            UserRole.Admin => true,
+
+            UserRole.SupportAgent =>
+                ticket.AssignedAgentId == requesterId,
+
+            UserRole.Customer =>
+                ticket.CustomerId == requesterId,
+
+            _ => false
+        };
+
+        if (!hasAccess)
+        {
+            return Result<GetTicketByIdResponse>.Failure(
+                "Ticket bulunamadı veya erişim izniniz yok.");
+        }
 
         var response = new GetTicketByIdResponse(
             ticket.Id,

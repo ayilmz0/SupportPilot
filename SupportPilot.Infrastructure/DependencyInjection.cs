@@ -1,13 +1,14 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using SupportPilot.Application.Abstractions.Persistence;
 using SupportPilot.Application.Common.Interfaces;
 using SupportPilot.Infrastructure.Data;
 using SupportPilot.Infrastructure.Data.Repositories;
+using SupportPilot.Infrastructure.Redis;
 using SupportPilot.Infrastructure.Repositories;
 using SupportPilot.Infrastructure.Security;
-using SupportPilot.Infrastructure.Redis;
 
 namespace SupportPilot.Infrastructure;
 
@@ -33,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IRedisService, RedisService>();
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();
+        services.AddScoped<IRevokedAccessTokenRepository, RevokedAccessTokenRepository>();
 
         services.Configure<JwtSettings>(
             configuration.GetSection(JwtSettings.SectionName));
@@ -42,8 +44,13 @@ public static class DependencyInjection
     ?? throw new InvalidOperationException(
         "Redis connection string is missing.");
 
-        services.AddSingleton(
-            new RedisConnection(redisConnectionString));
+        services.AddSingleton<RedisConnection>(serviceProvider =>
+        {
+            var logger = serviceProvider
+                .GetRequiredService<ILogger<RedisConnection>>();
+
+            return new RedisConnection(redisConnectionString, logger);
+        });
 
         return services;
     }

@@ -9,6 +9,10 @@ using SupportPilot.Application.Features.Departments.Update;
 using SupportPilot.Application.Features.Tickets.CreateTicket;
 using SupportPilot.Application.Features.Tickets.GetAllTickets;
 using SupportPilot.Application.Features.Tickets.GetTicketById;
+using SupportPilot.Application.Features.Tickets.AssignTicket;
+using SupportPilot.Application.Features.Tickets.UpdateTicketStatus;
+using SupportPilot.Application.Features.Tickets.AnalyzeTicket;
+using SupportPilot.Application.Features.Tickets.UpdateTicket;
 
 namespace SupportPilot.Application;
 
@@ -27,6 +31,10 @@ public static class DependencyInjection
         services.AddScoped<DepartmentService>();
         services.AddScoped<UpdateDepartmentService>();
         services.AddScoped<DeactivateDepartmentService>();
+        services.AddScoped<AssignTicketService>();
+        services.AddScoped<UpdateTicketStatusService>();
+        services.AddScoped<AnalyzeTicketService>();
+        services.AddScoped<UpdateTicketService>();
 
         return services;
     }

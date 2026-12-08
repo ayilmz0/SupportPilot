@@ -1,5 +1,4 @@
-﻿
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using SupportPilot.Application.Common.Interfaces;
 using SupportPilot.Core.Entities;
 using SupportPilot.Infrastructure.Data;
@@ -39,6 +38,8 @@ public sealed class DepartmentRepository : IDepartmentRepository
         Department department,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         _context.Departments.Update(department);
 
         return Task.CompletedTask;

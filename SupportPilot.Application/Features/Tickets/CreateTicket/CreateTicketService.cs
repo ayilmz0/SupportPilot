@@ -14,10 +14,13 @@ public sealed class CreateTicketService
     }
 
     public async Task<Result<Guid>> ExecuteAsync(
+        Guid customerId,
         CreateTicketRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (request.CustomerId == Guid.Empty)
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (customerId == Guid.Empty)
             return Result<Guid>.Failure("Geçersiz müşteri kimliği.");
 
         if (string.IsNullOrWhiteSpace(request.Title))
@@ -31,18 +34,20 @@ public sealed class CreateTicketService
             return Result<Guid>.Failure("Ticket açıklaması boş olamaz.");
 
         var customerExists = await _ticketRepository.CustomerExistsAsync(
-            request.CustomerId,
+            customerId,
             cancellationToken);
 
         if (!customerExists)
             return Result<Guid>.Failure("Müşteri bulunamadı.");
 
         var ticket = new Ticket(
-            request.CustomerId,
-            request.Title,
-            request.Description);
+            customerId,
+            request.Title.Trim(),
+            request.Description.Trim());
 
-        await _ticketRepository.AddAsync(ticket, cancellationToken);
+        await _ticketRepository.AddAsync(
+            ticket,
+            cancellationToken);
 
         return Result<Guid>.Success(ticket.Id);
     }

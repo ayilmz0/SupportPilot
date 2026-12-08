@@ -25,4 +25,6 @@ public sealed class AppDbContext : DbContext
     public DbSet<Department> Departments => Set<Department>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<RevokedAccessToken> RevokedAccessTokens    => Set<RevokedAccessToken>();
 }

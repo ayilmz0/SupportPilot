@@ -1,5 +1,4 @@
-﻿
-using SupportPilot.Application.Common.Interfaces;
+﻿using SupportPilot.Application.Common.Interfaces;
 using SupportPilot.Application.Common.Results;
 using SupportPilot.Core.Entities;
 
@@ -31,6 +30,8 @@ public sealed class LoginUserService
         LoginUserRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (string.IsNullOrWhiteSpace(request.Email))
         {
             return Result<LoginUserResponse>.Failure(

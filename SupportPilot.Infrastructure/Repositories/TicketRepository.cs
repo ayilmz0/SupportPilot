@@ -1,8 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using SupportPilot.Application.Abstractions.Persistence;
 using SupportPilot.Core.Entities;
-using SupportPilot.Infrastructure.Data;
 using SupportPilot.Core.Enums;
+using SupportPilot.Infrastructure.Data;
 
 namespace SupportPilot.Infrastructure.Repositories;
 
@@ -20,7 +20,6 @@ public sealed class TicketRepository : ITicketRepository
         CancellationToken cancellationToken = default)
     {
         await _context.Tickets.AddAsync(ticket, cancellationToken);
-
         await _context.SaveChangesAsync(cancellationToken);
     }
 
@@ -34,8 +33,8 @@ public sealed class TicketRepository : ITicketRepository
     }
 
     public Task<Ticket?> GetByIdAsync(
-    Guid id,
-    CancellationToken cancellationToken = default)
+        Guid id,
+        CancellationToken cancellationToken = default)
     {
         return _context.Tickets
             .AsNoTracking()
@@ -49,16 +48,42 @@ public sealed class TicketRepository : ITicketRepository
         TicketStatus? status,
         TicketPriority? priority,
         TicketCategory? category,
-        string? searchTerm)
+        string? searchTerm,
+        Guid requesterId,
+        UserRole requesterRole)
     {
+        // Role-based filtering
+        switch (requesterRole)
+        {
+            case UserRole.Customer:
+                query = query.Where(ticket =>
+                    ticket.CustomerId == requesterId);
+                break;
+
+            case UserRole.SupportAgent:
+                query = query.Where(ticket =>
+                    ticket.AssignedAgentId == requesterId);
+                break;
+
+            case UserRole.Admin:
+                break;
+
+            default:
+                query = query.Where(ticket => false);
+                break;
+        }
+
         if (status.HasValue)
-            query = query.Where(ticket => ticket.Status == status.Value);
+            query = query.Where(ticket =>
+                ticket.Status == status.Value);
 
         if (priority.HasValue)
-            query = query.Where(ticket => ticket.Priority == priority.Value);
+            query = query.Where(ticket =>
+                ticket.Priority == priority.Value);
 
         if (category.HasValue)
-            query = query.Where(ticket => ticket.Category == category.Value);
+            query = query.Where(ticket =>
+                ticket.Category == category.Value);
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
@@ -76,6 +101,8 @@ public sealed class TicketRepository : ITicketRepository
         TicketPriority? priority,
         TicketCategory? category,
         string? searchTerm,
+        Guid requesterId,
+        UserRole requesterRole,
         CancellationToken cancellationToken = default)
     {
         return await ApplyFilters(
@@ -83,7 +110,9 @@ public sealed class TicketRepository : ITicketRepository
                 status,
                 priority,
                 category,
-                searchTerm)
+                searchTerm,
+                requesterId,
+                requesterRole)
             .AsNoTracking()
             .OrderByDescending(ticket => ticket.CreatedAtUtc)
             .Skip((page - 1) * pageSize)
@@ -96,6 +125,8 @@ public sealed class TicketRepository : ITicketRepository
         TicketPriority? priority,
         TicketCategory? category,
         string? searchTerm,
+        Guid requesterId,
+        UserRole requesterRole,
         CancellationToken cancellationToken = default)
     {
         return ApplyFilters(
@@ -103,7 +134,25 @@ public sealed class TicketRepository : ITicketRepository
                 status,
                 priority,
                 category,
-                searchTerm)
+                searchTerm,
+                requesterId,
+                requesterRole)
             .CountAsync(cancellationToken);
+    }
+
+    public Task<Ticket?> GetByIdForUpdateAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        return _context.Tickets
+            .FirstOrDefaultAsync(
+                ticket => ticket.Id == id,
+                cancellationToken);
+    }
+
+    public async Task SaveChangesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await _context.SaveChangesAsync(cancellationToken);
     }
 }

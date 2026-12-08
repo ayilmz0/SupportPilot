@@ -14,22 +14,33 @@ public interface ITicketRepository
         CancellationToken cancellationToken = default);
 
     Task<Ticket?> GetByIdAsync(
-    Guid id,
-    CancellationToken cancellationToken = default);
+        Guid id,
+        CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Ticket>> GetAllAsync(
-     int page,
-     int pageSize,
-     TicketStatus? status,
-     TicketPriority? priority,
-     TicketCategory? category,
-     string? searchTerm,
-     CancellationToken cancellationToken = default);
+        int page,
+        int pageSize,
+        TicketStatus? status,
+        TicketPriority? priority,
+        TicketCategory? category,
+        string? searchTerm,
+        Guid requesterId,
+        UserRole requesterRole,
+        CancellationToken cancellationToken = default);
 
     Task<int> CountAsync(
-    TicketStatus? status,
-    TicketPriority? priority,
-    TicketCategory? category,
-    string? searchTerm,
-    CancellationToken cancellationToken = default);
+        TicketStatus? status,
+        TicketPriority? priority,
+        TicketCategory? category,
+        string? searchTerm,
+        Guid requesterId,
+        UserRole requesterRole,
+        CancellationToken cancellationToken = default);
+
+    Task<Ticket?> GetByIdForUpdateAsync(
+        Guid id,
+        CancellationToken cancellationToken = default);
+
+    Task SaveChangesAsync(
+        CancellationToken cancellationToken = default);
 }
