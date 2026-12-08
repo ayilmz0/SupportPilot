@@ -23,13 +23,17 @@ public sealed class RefreshTokenService
         _jwtTokenGenerator = jwtTokenGenerator;
     }
 
-public async Task<Result<RefreshTokenResponse>> ExecuteAsync(
-    RefreshTokenRequest request,
-    CancellationToken cancellationToken = default)
+    public async Task<Result<RefreshTokenResponse>> ExecuteAsync(
+        RefreshTokenRequest request,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (string.IsNullOrWhiteSpace(request.RefreshToken))
+        {
             return Result<RefreshTokenResponse>.Failure(
                 "Refresh token is required.");
+        }
 
         var tokenHash = _refreshTokenGenerator.Hash(
             request.RefreshToken);
@@ -39,16 +43,20 @@ public async Task<Result<RefreshTokenResponse>> ExecuteAsync(
             cancellationToken);
 
         if (currentToken is null || !currentToken.IsActive)
+        {
             return Result<RefreshTokenResponse>.Failure(
                 "Invalid or expired refresh token.");
+        }
 
         var user = await _userRepository.GetByIdAsync(
             currentToken.UserId,
             cancellationToken);
 
         if (user is null || !user.IsActive)
+        {
             return Result<RefreshTokenResponse>.Failure(
                 "Invalid or expired refresh token.");
+        }
 
         var accessToken = _jwtTokenGenerator.GenerateAccessToken(
             user.Id,

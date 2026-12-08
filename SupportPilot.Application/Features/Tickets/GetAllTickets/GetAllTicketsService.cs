@@ -1,4 +1,5 @@
-﻿using SupportPilot.Application.Abstractions.Persistence;
+﻿
+using SupportPilot.Application.Abstractions.Persistence;
 using SupportPilot.Application.Common.Pagination;
 using SupportPilot.Application.Common.Results;
 using SupportPilot.Core.Enums;
@@ -14,7 +15,6 @@ public sealed class GetAllTicketsService
         _ticketRepository = ticketRepository;
     }
 
-
     public async Task<Result<PagedResponse<GetAllTicketsResponse>>> ExecuteAsync(
         int page,
         int pageSize,
@@ -22,8 +22,20 @@ public sealed class GetAllTicketsService
         TicketPriority? priority,
         TicketCategory? category,
         string? searchTerm,
+        Guid requesterId,
+        UserRole requesterRole,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (requesterId == Guid.Empty)
+            return Result<PagedResponse<GetAllTicketsResponse>>
+                .Failure("Invalid user identity.");
+
+        if (!Enum.IsDefined(typeof(UserRole), requesterRole))
+            return Result<PagedResponse<GetAllTicketsResponse>>
+                .Failure("Invalid user role.");
+
         if (page < 1)
             return Result<PagedResponse<GetAllTicketsResponse>>
                 .Failure("Sayfa numarası 1'den küçük olamaz.");
@@ -63,6 +75,8 @@ public sealed class GetAllTicketsService
             priority,
             category,
             searchTerm,
+            requesterId,
+            requesterRole,
             cancellationToken);
 
         var totalCount = await _ticketRepository.CountAsync(
@@ -70,6 +84,8 @@ public sealed class GetAllTicketsService
             priority,
             category,
             searchTerm,
+            requesterId,
+            requesterRole,
             cancellationToken);
 
         var items = tickets

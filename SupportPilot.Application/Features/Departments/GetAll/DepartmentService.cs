@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using SupportPilot.Application.Common.Interfaces;
 using SupportPilot.Application.Features.Departments.Common;
 
@@ -13,13 +14,16 @@ public sealed class DepartmentService
 
     private readonly IDepartmentRepository _departmentRepository;
     private readonly IRedisService _redisService;
+    private readonly ILogger<DepartmentService> _logger;
 
     public DepartmentService(
         IDepartmentRepository departmentRepository,
-        IRedisService redisService)
+        IRedisService redisService,
+        ILogger<DepartmentService> logger)
     {
         _departmentRepository = departmentRepository;
         _redisService = redisService;
+        _logger = logger;
     }
 
     public async Task<IReadOnlyList<DepartmentDto>> ExecuteAsync(
@@ -40,9 +44,11 @@ public sealed class DepartmentService
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            // Redis hatası: SQL üzerinden devam et.
+            _logger.LogWarning(
+                exception,
+                "Redis cache read failed. Falling back to SQL Server.");
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -59,9 +65,11 @@ public sealed class DepartmentService
                 if (cachedDepartments is not null)
                     return cachedDepartments;
             }
-            catch (JsonException)
+            catch (JsonException exception)
             {
-                // Bozuk cache verisi: SQL üzerinden devam et.
+                _logger.LogWarning(
+                    exception,
+                    "Department cache contains invalid JSON.");
             }
         }
 
@@ -98,9 +106,11 @@ public sealed class DepartmentService
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            // Cache yazma hatası sonucu engellemez.
+            _logger.LogWarning(
+                exception,
+                "Department cache write failed. SQL result will be returned.");
         }
 
         return departmentDtos;

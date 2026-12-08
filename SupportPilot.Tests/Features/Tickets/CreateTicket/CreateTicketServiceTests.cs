@@ -23,20 +23,15 @@ public class CreateTicketServiceTests
         var customerId = Guid.NewGuid();
 
         var request = new CreateTicketRequest(
-            customerId,
             "Login problem",
             "I cannot log in to my account.");
 
         _ticketRepository
             .CustomerExistsAsync(customerId, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(true));
-
-        _ticketRepository
-            .AddAsync(Arg.Any<Ticket>(), Arg.Any<CancellationToken>())
-            .Returns(Task.CompletedTask);
+            .Returns(true);
 
         // Act
-        var result = await _service.ExecuteAsync(request);
+        var result = await _service.ExecuteAsync(customerId, request);
 
         // Assert
         Assert.True(result.IsSuccess);
@@ -55,13 +50,14 @@ public class CreateTicketServiceTests
     public async Task ExecuteAsync_EmptyTitle_ShouldReturnFailure()
     {
         // Arrange
+        var customerId = Guid.NewGuid();
+
         var request = new CreateTicketRequest(
-            Guid.NewGuid(),
             "   ",
             "I cannot log in.");
 
         // Act
-        var result = await _service.ExecuteAsync(request);
+        var result = await _service.ExecuteAsync(customerId, request);
 
         // Assert
         Assert.True(result.IsFailure);
@@ -87,16 +83,15 @@ public class CreateTicketServiceTests
         var customerId = Guid.NewGuid();
 
         var request = new CreateTicketRequest(
-            customerId,
             "Login problem",
             "I cannot log in.");
 
         _ticketRepository
             .CustomerExistsAsync(customerId, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(false));
+            .Returns(false);
 
         // Act
-        var result = await _service.ExecuteAsync(request);
+        var result = await _service.ExecuteAsync(customerId, request);
 
         // Assert
         Assert.True(result.IsFailure);
@@ -114,12 +109,13 @@ public class CreateTicketServiceTests
     {
         // Arrange
         var request = new CreateTicketRequest(
-            Guid.Empty,
             "Login problem",
             "I cannot log in.");
 
         // Act
-        var result = await _service.ExecuteAsync(request);
+        var result = await _service.ExecuteAsync(
+            Guid.Empty,
+            request);
 
         // Assert
         Assert.True(result.IsFailure);
@@ -129,6 +125,12 @@ public class CreateTicketServiceTests
             .DidNotReceive()
             .AddAsync(
                 Arg.Any<Ticket>(),
+                Arg.Any<CancellationToken>());
+
+        await _ticketRepository
+            .DidNotReceive()
+            .CustomerExistsAsync(
+                Arg.Any<Guid>(),
                 Arg.Any<CancellationToken>());
     }
 }

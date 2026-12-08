@@ -1,5 +1,5 @@
-﻿
-using System.Text.Json;
+﻿using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using SupportPilot.Application.Common.Interfaces;
 using SupportPilot.Application.Features.Departments.Common;
@@ -12,6 +12,7 @@ public class DepartmentServiceTests
 {
     private readonly IDepartmentRepository _departmentRepository;
     private readonly IRedisService _redisService;
+    private readonly ILogger<DepartmentService> _logger;
     private readonly DepartmentService _service;
 
     public DepartmentServiceTests()
@@ -22,15 +23,18 @@ public class DepartmentServiceTests
         _redisService =
             Substitute.For<IRedisService>();
 
+        _logger =
+            Substitute.For<ILogger<DepartmentService>>();
+
         _service = new DepartmentService(
             _departmentRepository,
-            _redisService);
+            _redisService,
+            _logger);
     }
 
     [Fact]
     public async Task ExecuteAsync_CacheHit_ShouldReturnCachedDepartments()
     {
-        // Arrange
         var expectedDepartments = new List<DepartmentDto>
         {
             new(
@@ -40,21 +44,16 @@ public class DepartmentServiceTests
                 DateTime.UtcNow)
         };
 
-        var cachedData =
-            JsonSerializer.Serialize(expectedDepartments);
+        var cachedData = JsonSerializer.Serialize(expectedDepartments);
 
         _redisService
             .GetAsync("departments:active")
             .Returns(Task.FromResult<string?>(cachedData));
 
-        // Act
         var result = await _service.ExecuteAsync();
 
-        // Assert
         Assert.Single(result);
-        Assert.Equal(
-            "Technical Support",
-            result[0].Name);
+        Assert.Equal("Technical Support", result[0].Name);
 
         await _departmentRepository
             .DidNotReceive()
@@ -71,12 +70,9 @@ public class DepartmentServiceTests
     [Fact]
     public async Task ExecuteAsync_CacheMiss_ShouldFetchFromDatabaseAndCache()
     {
-        // Arrange
         var departments = new List<Department>
         {
-            new(
-                "Technical Support",
-                "Technical support requests")
+            new("Technical Support", "Technical support requests")
         };
 
         _redisService
@@ -86,17 +82,12 @@ public class DepartmentServiceTests
         _departmentRepository
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(
-                Task.FromResult<IReadOnlyList<Department>>(
-                    departments));
+                Task.FromResult<IReadOnlyList<Department>>(departments));
 
-        // Act
         var result = await _service.ExecuteAsync();
 
-        // Assert
         Assert.Single(result);
-        Assert.Equal(
-            "Technical Support",
-            result[0].Name);
+        Assert.Equal("Technical Support", result[0].Name);
 
         await _departmentRepository
             .Received(1)
@@ -113,7 +104,6 @@ public class DepartmentServiceTests
     [Fact]
     public async Task ExecuteAsync_EmptyDatabase_ShouldReturnEmptyList()
     {
-        // Arrange
         _redisService
             .GetAsync("departments:active")
             .Returns(Task.FromResult<string?>(null));
@@ -124,10 +114,8 @@ public class DepartmentServiceTests
                 Task.FromResult<IReadOnlyList<Department>>(
                     new List<Department>()));
 
-        // Act
         var result = await _service.ExecuteAsync();
 
-        // Assert
         Assert.Empty(result);
 
         await _departmentRepository
@@ -142,15 +130,13 @@ public class DepartmentServiceTests
                 TimeSpan.FromMinutes(10));
     }
 
-
     [Fact]
     public async Task ExecuteAsync_RedisReadFails_ShouldFetchFromDatabase()
     {
-        // Arrange
         var departments = new List<Department>
-    {
-        new("Technical Support", "Technical support requests")
-    };
+        {
+            new("Technical Support", "Technical support requests")
+        };
 
         _redisService
             .GetAsync("departments:active")
@@ -162,10 +148,8 @@ public class DepartmentServiceTests
             .Returns(
                 Task.FromResult<IReadOnlyList<Department>>(departments));
 
-        // Act
         var result = await _service.ExecuteAsync();
 
-        // Assert
         Assert.Single(result);
         Assert.Equal("Technical Support", result[0].Name);
 
@@ -177,11 +161,10 @@ public class DepartmentServiceTests
     [Fact]
     public async Task ExecuteAsync_InvalidCachedJson_ShouldFetchFromDatabase()
     {
-        // Arrange
         var departments = new List<Department>
-    {
-        new("Billing Support", "Billing related requests")
-    };
+        {
+            new("Billing Support", "Billing related requests")
+        };
 
         _redisService
             .GetAsync("departments:active")
@@ -192,10 +175,8 @@ public class DepartmentServiceTests
             .Returns(
                 Task.FromResult<IReadOnlyList<Department>>(departments));
 
-        // Act
         var result = await _service.ExecuteAsync();
 
-        // Assert
         Assert.Single(result);
         Assert.Equal("Billing Support", result[0].Name);
 
@@ -207,11 +188,10 @@ public class DepartmentServiceTests
     [Fact]
     public async Task ExecuteAsync_RedisWriteFails_ShouldStillReturnDatabaseResult()
     {
-        // Arrange
         var departments = new List<Department>
-    {
-        new("Account Support", "Account related requests")
-    };
+        {
+            new("Account Support", "Account related requests")
+        };
 
         _redisService
             .GetAsync("departments:active")
@@ -230,30 +210,24 @@ public class DepartmentServiceTests
             .Returns<Task>(
                 _ => throw new InvalidOperationException("Redis unavailable"));
 
-        // Act
         var result = await _service.ExecuteAsync();
 
-        // Assert
         Assert.Single(result);
         Assert.Equal("Account Support", result[0].Name);
     }
 
-
     [Fact]
     public async Task ExecuteAsync_CancellationBeforeExecution_ShouldThrowOperationCanceledException()
     {
-        // Arrange
         using var cancellationTokenSource =
             new CancellationTokenSource();
 
         await cancellationTokenSource.CancelAsync();
 
-        // Act
         var exception = await Assert.ThrowsAsync<OperationCanceledException>(
             () => _service.ExecuteAsync(
                 cancellationTokenSource.Token));
 
-        // Assert
         Assert.NotNull(exception);
 
         await _redisService
@@ -270,7 +244,6 @@ public class DepartmentServiceTests
     [Fact]
     public async Task ExecuteAsync_RedisReadCancelled_ShouldPropagateCancellation()
     {
-        // Arrange
         using var cancellationTokenSource =
             new CancellationTokenSource();
 
@@ -281,12 +254,10 @@ public class DepartmentServiceTests
             .Returns<Task<string?>>(
                 _ => throw new OperationCanceledException());
 
-        // Act
         await Assert.ThrowsAsync<OperationCanceledException>(
             () => _service.ExecuteAsync(
                 cancellationTokenSource.Token));
 
-        // Assert
         await _departmentRepository
             .DidNotReceive()
             .GetAllActiveAsync(Arg.Any<CancellationToken>());
@@ -299,6 +270,4 @@ public class DepartmentServiceTests
                 Arg.Any<TimeSpan>(),
                 Arg.Any<CancellationToken>());
     }
-
-
 }

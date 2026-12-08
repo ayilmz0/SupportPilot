@@ -73,33 +73,86 @@ builder.Services
                 return Task.CompletedTask;
             },
 
+
             OnTokenValidated = async context =>
             {
+                var loggerFactory = context.HttpContext
+                    .RequestServices
+                    .GetRequiredService<ILoggerFactory>();
+
+                var logger = loggerFactory.CreateLogger("JwtBlacklist");
+
                 var jti = context.Principal?
                     .FindFirst(JwtRegisteredClaimNames.Jti)?
                     .Value;
 
                 if (string.IsNullOrWhiteSpace(jti))
                 {
+                    logger.LogWarning(
+                        "JWT validation failed because token ID is missing.");
+
                     context.Fail("Token ID is missing.");
                     return;
                 }
 
-                var redisService = context.HttpContext
-                    .RequestServices
-                    .GetRequiredService<IRedisService>();
-
-                var blacklistKey = $"blacklist:{jti}";
-
-                var isBlacklisted =
-                    await redisService.ExistsAsync(blacklistKey);
-
-                if (isBlacklisted)
+                try
                 {
-                    context.Fail("This access token has been revoked.");
+                    var redisService = context.HttpContext
+                        .RequestServices
+                        .GetRequiredService<IRedisService>();
+
+                    var revokedTokenRepository = context.HttpContext
+                        .RequestServices
+                        .GetRequiredService<IRevokedAccessTokenRepository>();
+
+                    // Önce Redis kontrolü.
+                    var blacklistKey = $"blacklist:{jti}";
+
+                    var isBlacklisted = await redisService.ExistsAsync(
+                        blacklistKey,
+                        context.HttpContext.RequestAborted);
+
+                    if (isBlacklisted)
+                    {
+                        logger.LogWarning(
+                            "A revoked access token was rejected by Redis. JTI: {Jti}",
+                            jti);
+
+                        context.Fail("This access token has been revoked.");
+                        return;
+                    }
+
+                    // Ardından SQL Server kontrolü.
+                    var isRevokedInDatabase =
+                        await revokedTokenRepository.ExistsAsync(
+                            jti,
+                            context.HttpContext.RequestAborted);
+
+                    if (isRevokedInDatabase)
+                    {
+                        logger.LogWarning(
+                            "A revoked access token was rejected by SQL Server. JTI: {Jti}",
+                            jti);
+
+                        context.Fail("This access token has been revoked.");
+                        return;
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    context.Fail("Token validation was cancelled.");
+                }
+                catch (Exception exception)
+                {
+                    logger.LogError(
+                        exception,
+                        "Token revocation check failed. Access denied.");
+
+                    context.Fail("Token validation could not be completed.");
                 }
             }
         };
+
     });
 
 
@@ -140,7 +193,17 @@ if (app.Environment.IsDevelopment())
     var dbContext = scope.ServiceProvider
         .GetRequiredService<AppDbContext>();
 
-    await DevelopmentDataSeeder.SeedAsync(dbContext);
+    var passwordHasher = scope.ServiceProvider
+    .GetRequiredService<IPasswordHasher>();
+
+    var adminPassword = builder.Configuration["Seed:AdminPassword"]
+        ?? throw new InvalidOperationException(
+            "Seed:AdminPassword configuration is missing.");
+
+    await DevelopmentDataSeeder.SeedAsync(
+        dbContext,
+        passwordHasher,
+        adminPassword);
 }
 
 app.UseHttpsRedirection();

@@ -1,5 +1,4 @@
-﻿
-using System.IdentityModel.Tokens.Jwt;
+﻿using System.IdentityModel.Tokens.Jwt;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using SupportPilot.Application.Common.Interfaces;
@@ -165,6 +164,7 @@ public class AuthenticationController : ControllerBase
         });
     }
 
+
     [HttpPost("logout")]
     public async Task<IActionResult> Logout(
         CancellationToken cancellationToken)
@@ -175,10 +175,32 @@ public class AuthenticationController : ControllerBase
         var refreshToken = Request.Cookies[
             "supportpilot.refresh_token"];
 
-        await BlacklistAccessTokenAsync(accessToken);
+        string? accessTokenId = null;
+        DateTime? accessTokenExpiresAtUtc = null;
 
+        if (!string.IsNullOrWhiteSpace(accessToken))
+        {
+            var handler = new JwtSecurityTokenHandler();
+
+            if (handler.CanReadToken(accessToken))
+            {
+                var jwtToken = handler.ReadJwtToken(accessToken);
+
+                accessTokenId = jwtToken.Id;
+                accessTokenExpiresAtUtc = jwtToken.ValidTo;
+            }
+        }
+
+        // Refresh token ve access token iptal kayıtlarını SQL'e yaz.
         await _logoutUserService.ExecuteAsync(
             refreshToken,
+            accessTokenId,
+            accessTokenExpiresAtUtc,
+            cancellationToken);
+
+        // Redis'i hızlı blacklist kontrolü için kullanmaya devam et.
+        await BlacklistAccessTokenAsync(
+            accessToken,
             cancellationToken);
 
         ClearAuthCookies();
@@ -189,8 +211,13 @@ public class AuthenticationController : ControllerBase
         });
     }
 
-    private async Task BlacklistAccessTokenAsync(string? accessToken)
+
+    private async Task BlacklistAccessTokenAsync(
+        string? accessToken,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (string.IsNullOrWhiteSpace(accessToken))
             return;
 
@@ -215,7 +242,8 @@ public class AuthenticationController : ControllerBase
         await _redisService.SetAsync(
             blacklistKey,
             "revoked",
-            remainingLifetime);
+            remainingLifetime,
+            cancellationToken);
     }
 
     private void ClearAuthCookies()

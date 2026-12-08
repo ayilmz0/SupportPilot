@@ -56,6 +56,30 @@ public class Ticket
         CreatedAtUtc = DateTime.UtcNow;
     }
 
+    public void UpdateDetails(string title, string description)
+    {
+        if (Status != TicketStatus.Pending)
+            throw new InvalidOperationException(
+                "Only pending tickets can be updated.");
+
+        if (string.IsNullOrWhiteSpace(title))
+            throw new ArgumentException(
+                "Title cannot be empty.", nameof(title));
+
+        if (title.Trim().Length > 200)
+            throw new ArgumentException(
+                "Title cannot exceed 200 characters.", nameof(title));
+
+        if (string.IsNullOrWhiteSpace(description))
+            throw new ArgumentException(
+                "Description cannot be empty.", nameof(description));
+
+        Title = title.Trim();
+        Description = description.Trim();
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+
     public void AssignTo(Guid agentId, Guid departmentId)
     {
         if (agentId == Guid.Empty)

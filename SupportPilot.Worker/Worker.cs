@@ -1,17 +1,60 @@
-namespace SupportPilot.Worker
+using SupportPilot.Application.Common.Interfaces;
+
+namespace SupportPilot.Worker;
+
+public sealed class Worker : BackgroundService
 {
-    public class Worker(ILogger<Worker> logger) : BackgroundService
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<Worker> _logger;
+
+    public Worker(
+        IServiceScopeFactory scopeFactory,
+        ILogger<Worker> logger)
     {
-        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        _scopeFactory = scopeFactory;
+        _logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(
+        CancellationToken stoppingToken)
+    {
+        _logger.LogInformation(
+            "Revoked access token cleanup worker started.");
+
+        using var timer = new PeriodicTimer(
+            TimeSpan.FromHours(1));
+
+        do
         {
-            while (!stoppingToken.IsCancellationRequested)
+            try
             {
-                if (logger.IsEnabled(LogLevel.Information))
-                {
-                    logger.LogInformation("Worker running at: {time}", DateTimeOffset.Now);
-                }
-                await Task.Delay(1000, stoppingToken);
+                await using var scope =
+                    _scopeFactory.CreateAsyncScope();
+
+                var repository = scope.ServiceProvider
+                    .GetRequiredService<IRevokedAccessTokenRepository>();
+
+                var deletedCount =
+                    await repository.DeleteExpiredAsync(
+                        DateTime.UtcNow,
+                        stoppingToken);
+
+                _logger.LogInformation(
+                    "Expired access token cleanup completed. Deleted records: {DeletedCount}",
+                    deletedCount);
+            }
+            catch (OperationCanceledException)
+                when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(
+                    exception,
+                    "Expired access token cleanup failed.");
             }
         }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 }

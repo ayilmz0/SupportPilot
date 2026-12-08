@@ -1,5 +1,4 @@
-﻿
-using SupportPilot.Application.Common.Interfaces;
+﻿using SupportPilot.Application.Common.Interfaces;
 using SupportPilot.Application.Common.Results;
 using SupportPilot.Core.Entities;
 
@@ -22,6 +21,8 @@ public sealed class RegisterUserService
         RegisterUserRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (string.IsNullOrWhiteSpace(request.FirstName))
             return Result<Guid>.Failure("First name is required.");
 
@@ -61,7 +62,9 @@ public sealed class RegisterUserService
 
         user.SetPasswordHash(passwordHash);
 
-        await _userRepository.AddAsync(user, cancellationToken);
+        await _userRepository.AddAsync(
+            user,
+            cancellationToken);
 
         return Result<Guid>.Success(user.Id);
     }
