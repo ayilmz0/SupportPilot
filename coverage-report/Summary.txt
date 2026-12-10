@@ -1,0 +1,102 @@
+Summary
+  Generated on: 10.12.2026 - 20:55:39
+  Coverage date: 10.12.2026 - 20:18:06 - 10.12.2026 - 20:49:53
+  Parser: MultiReport (7x Cobertura)
+  Assemblies: 5
+  Classes: 72
+  Files: 77
+  Line coverage: 53.2%
+  Covered lines: 1761
+  Uncovered lines: 1545
+  Coverable lines: 3306
+  Total lines: 5110
+  Branch coverage: 79.2% (279 of 352)
+  Covered branches: 279
+  Total branches: 352
+  Method coverage: 84.9% (243 of 286)
+  Full method coverage: 77.2% (221 of 286)
+  Covered methods: 243
+  Fully covered methods: 221
+  Total methods: 286
+
+SupportPilot.Application                                                                     92%
+  SupportPilot.Application.Common.Pagination.PagedResponse<T>                               100%
+  SupportPilot.Application.Common.Results.Result                                            100%
+  SupportPilot.Application.Common.Results.Result<T>                                         100%
+  SupportPilot.Application.DependencyInjection                                                0%
+  SupportPilot.Application.Features.Authentication.Login.LoginUserRequest                   100%
+  SupportPilot.Application.Features.Authentication.Login.LoginUserResponse                  100%
+  SupportPilot.Application.Features.Authentication.Login.LoginUserService                  85.4%
+  SupportPilot.Application.Features.Authentication.Logout.LogoutUserService                 100%
+  SupportPilot.Application.Features.Authentication.Refresh.RefreshTokenRequest              100%
+  SupportPilot.Application.Features.Authentication.Refresh.RefreshTokenResponse             100%
+  SupportPilot.Application.Features.Authentication.Refresh.RefreshTokenService             88.6%
+  SupportPilot.Application.Features.Authentication.Register.RegisterUserRequest             100%
+  SupportPilot.Application.Features.Authentication.Register.RegisterUserService            80.4%
+  SupportPilot.Application.Features.Departments.Common.DepartmentDto                        100%
+  SupportPilot.Application.Features.Departments.Deactivate.DeactivateDepartmentService      100%
+  SupportPilot.Application.Features.Departments.GetAll.DepartmentService                   94.8%
+  SupportPilot.Application.Features.Departments.Update.UpdateDepartmentRequest              100%
+  SupportPilot.Application.Features.Departments.Update.UpdateDepartmentService              100%
+  SupportPilot.Application.Features.Tickets.AnalyzeTicket.AnalyzeTicketRequest              100%
+  SupportPilot.Application.Features.Tickets.AnalyzeTicket.AnalyzeTicketService              100%
+  SupportPilot.Application.Features.Tickets.AssignTicket.AssignTicketRequest                100%
+  SupportPilot.Application.Features.Tickets.AssignTicket.AssignTicketService                100%
+  SupportPilot.Application.Features.Tickets.CreateTicket.CreateTicketRequest                100%
+  SupportPilot.Application.Features.Tickets.CreateTicket.CreateTicketService               89.6%
+  SupportPilot.Application.Features.Tickets.GetAllTickets.GetAllTicketsResponse              40%
+  SupportPilot.Application.Features.Tickets.GetAllTickets.GetAllTicketsService              100%
+  SupportPilot.Application.Features.Tickets.GetTicketById.GetTicketByIdResponse            53.8%
+  SupportPilot.Application.Features.Tickets.GetTicketById.GetTicketByIdService              100%
+  SupportPilot.Application.Features.Tickets.UpdateTicket.UpdateTicketRequest                100%
+  SupportPilot.Application.Features.Tickets.UpdateTicket.UpdateTicketService                100%
+  SupportPilot.Application.Features.Tickets.UpdateTicketStatus.UpdateTicketStatusRequest    100%
+  SupportPilot.Application.Features.Tickets.UpdateTicketStatus.UpdateTicketStatusService    100%
+
+SupportPilot.Core                                                                          86.2%
+  SupportPilot.Core.Entities.Department                                                    83.8%
+  SupportPilot.Core.Entities.RefreshToken                                                  86.6%
+  SupportPilot.Core.Entities.RevokedAccessToken                                             100%
+  SupportPilot.Core.Entities.Ticket                                                        85.7%
+  SupportPilot.Core.Entities.User                                                          83.3%
+
+SupportPilot.Infrastructure                                                                25.3%
+  SupportPilot.Infrastructure.Configurations.DepartmentConfiguration                        100%
+  SupportPilot.Infrastructure.Configurations.TicketConfiguration                            100%
+  SupportPilot.Infrastructure.Configurations.UserConfiguration                              100%
+  SupportPilot.Infrastructure.Data.AppDbContext                                             100%
+  SupportPilot.Infrastructure.Data.Configurations.RefreshTokenConfiguration                 100%
+  SupportPilot.Infrastructure.Data.Configurations.RevokedAccessTokenConfiguration           100%
+  SupportPilot.Infrastructure.Data.Migrations.AddPasswordHashAndRole                          0%
+  SupportPilot.Infrastructure.Data.Migrations.AddRefreshTokenEntity                           0%
+  SupportPilot.Infrastructure.Data.Migrations.AddRevokedAccessTokenExpiresAtIndex             0%
+  SupportPilot.Infrastructure.Data.Migrations.AddRevokedAccessTokens                          0%
+  SupportPilot.Infrastructure.Data.Migrations.AppDbContextModelSnapshot                       0%
+  SupportPilot.Infrastructure.Data.Migrations.InitialCreate                                   0%
+  SupportPilot.Infrastructure.Data.Repositories.RevokedAccessTokenRepository                100%
+  SupportPilot.Infrastructure.Data.Repositories.UserRepository                              100%
+  SupportPilot.Infrastructure.Data.Seed.DevelopmentDataSeeder                                 0%
+  SupportPilot.Infrastructure.DependencyInjection                                            87%
+  SupportPilot.Infrastructure.Redis.RedisConnection                                          70%
+  SupportPilot.Infrastructure.Redis.RedisService                                            100%
+  SupportPilot.Infrastructure.Repositories.DepartmentRepository                             100%
+  SupportPilot.Infrastructure.Repositories.RefreshTokenRepository                          90.4%
+  SupportPilot.Infrastructure.Repositories.TicketRepository                                  78%
+  SupportPilot.Infrastructure.Security.BCryptPasswordHasher                                 100%
+  SupportPilot.Infrastructure.Security.JwtSettings                                          100%
+  SupportPilot.Infrastructure.Security.JwtTokenGenerator                                    100%
+  SupportPilot.Infrastructure.Security.RefreshTokenGenerator                                100%
+
+SupportPilot.WebAPI                                                                        68.1%
+  Program                                                                                     0%
+  SupportPilot.WebAPI.Controllers.AuthenticationController                                 98.3%
+  SupportPilot.WebAPI.Controllers.DepartmentsController                                      81%
+  SupportPilot.WebAPI.Controllers.ProfileController                                         100%
+  SupportPilot.WebAPI.Controllers.RedisTestController                                       100%
+  SupportPilot.WebAPI.Controllers.TicketsController                                         100%
+  SupportPilot.WebAPI.Controllers.WeatherForecastController                                   0%
+  SupportPilot.WebAPI.WeatherForecast                                                         0%
+
+SupportPilot.Worker                                                                          79%
+  Program                                                                                     0%
+  SupportPilot.Worker.Worker                                                               89.4%
