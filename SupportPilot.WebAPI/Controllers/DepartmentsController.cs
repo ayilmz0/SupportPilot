@@ -37,28 +37,35 @@ public sealed class DepartmentsController : ControllerBase
 
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(
-        Guid id,
-        [FromBody] UpdateDepartmentRequest request,
-        CancellationToken cancellationToken)
+    Guid id,
+    [FromBody] UpdateDepartmentRequest request,
+    CancellationToken cancellationToken)
     {
-        var result = await _updateDepartmentService.ExecuteAsync(
-            id,
-            request.Name,
-            request.Description,
-            cancellationToken);
-
-        if (result.IsFailure)
+        try
         {
-            if (result.Error == "Department not found.")
-                return NotFound(result.Error);
+            var result = await _updateDepartmentService.ExecuteAsync(
+                id,
+                request.Name,
+                request.Description,
+                cancellationToken);
 
-            return BadRequest(result.Error);
+            if (result.IsFailure)
+            {
+                if (result.Error == "Department not found.")
+                    return NotFound(result.Error);
+
+                return BadRequest(result.Error);
+            }
+
+            return Ok(new
+            {
+                message = "Department updated successfully."
+            });
         }
-
-        return Ok(new
+        catch (ArgumentException exception)
         {
-            message = "Department updated successfully."
-        });
+            return BadRequest(exception.Message);
+        }
     }
 
     [HttpDelete("{id:guid}")]
