@@ -11,11 +11,11 @@ using SupportPilot.WebAPI.Middleware;
 using SupportPilot.WebAPI.Security;
 using System.IdentityModel.Tokens.Jwt;
 using System.Text;
-using SupportPilot.WebAPI.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddJwtSettings(builder.Configuration);
 
 builder.Services.Configure<CookieSettings>(
     builder.Configuration.GetSection(CookieSettings.SectionName));
