@@ -1,6 +1,8 @@
+
 import { apiRequest } from "./apiClient";
 
-const API_URL = "http://localhost:5050/api";
+const API_URL = "/api";
+const CSRF_HEADER = "X-CSRF-Protection";
 
 export interface LoginRequest {
   email: string;
@@ -26,19 +28,25 @@ export interface ProfileResponse {
 export async function login(
   request: LoginRequest
 ): Promise<LoginResponse> {
-  const response = await fetch(`${API_URL}/Authentication/login`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    credentials: "include",
-    body: JSON.stringify(request),
-  });
+  const response = await fetch(
+    `${API_URL}/Authentication/login`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        [CSRF_HEADER]: "1",
+      },
+      credentials: "include",
+      body: JSON.stringify(request),
+    }
+  );
 
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.error ?? "Login failed.");
+    throw new Error(
+      data.error ?? data.message ?? "Login failed."
+    );
   }
 
   return data as LoginResponse;
@@ -63,10 +71,16 @@ export async function getMyProfile(): Promise<ProfileResponse> {
 }
 
 export async function logout(): Promise<void> {
-  const response = await fetch(`${API_URL}/Authentication/logout`, {
-    method: "POST",
-    credentials: "include",
-  });
+  const response = await fetch(
+    `${API_URL}/Authentication/logout`,
+    {
+      method: "POST",
+      headers: {
+        [CSRF_HEADER]: "1",
+      },
+      credentials: "include",
+    }
+  );
 
   if (!response.ok) {
     throw new Error("Logout failed.");
@@ -78,6 +92,9 @@ export async function refreshSession(): Promise<void> {
     `${API_URL}/Authentication/refresh`,
     {
       method: "POST",
+      headers: {
+        [CSRF_HEADER]: "1",
+      },
       credentials: "include",
     }
   );

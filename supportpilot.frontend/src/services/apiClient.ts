@@ -1,4 +1,6 @@
-const API_URL = "http://localhost:5050/api";
+
+const API_URL = "/api";
+const CSRF_HEADER = "X-CSRF-Protection";
 
 type SessionExpiredListener = () => void;
 
@@ -6,21 +8,27 @@ const sessionExpiredListeners = new Set<SessionExpiredListener>();
 
 let refreshPromise: Promise<boolean> | null = null;
 
-// Oturum sona erdiğinde dinleyicileri bilgilendirir.
 function notifySessionExpired(): void {
   sessionExpiredListeners.forEach((listener) => listener());
 }
 
-// React bileşenlerinin oturum sona ermesini dinlemesini sağlar.
 export function onSessionExpired(
   listener: SessionExpiredListener
 ): () => void {
   sessionExpiredListeners.add(listener);
 
-  // Listener kaldırma fonksiyonu.
   return () => {
     sessionExpiredListeners.delete(listener);
   };
+}
+
+function createHeaders(options?: HeadersInit): Headers {
+  const headers = new Headers(options);
+
+  // CSRF header'ını tüm API isteklerine ekliyoruz.
+  headers.set(CSRF_HEADER, "1");
+
+  return headers;
 }
 
 async function refreshAccessToken(): Promise<boolean> {
@@ -34,6 +42,7 @@ async function refreshAccessToken(): Promise<boolean> {
         `${API_URL}/Authentication/refresh`,
         {
           method: "POST",
+          headers: createHeaders(),
           credentials: "include",
         }
       );
@@ -55,6 +64,7 @@ export async function apiRequest(
 ): Promise<Response> {
   const response = await fetch(`${API_URL}${endpoint}`, {
     ...options,
+    headers: createHeaders(options.headers),
     credentials: "include",
   });
 
@@ -71,16 +81,14 @@ export async function apiRequest(
 
   const retryResponse = await fetch(`${API_URL}${endpoint}`, {
     ...options,
+    headers: createHeaders(options.headers),
     credentials: "include",
   });
 
-  // Yeni token ile tekrar deneme de 401 döndürürse
-  // oturum sona ermiş kabul edilir.
   if (retryResponse.status === 401) {
     notifySessionExpired();
   }
 
   return retryResponse;
 }
-
 

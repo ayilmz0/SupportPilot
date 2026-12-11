@@ -55,6 +55,8 @@ public sealed class Worker : BackgroundService
                     "Expired access token cleanup failed.");
             }
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
+        while (
+            !stoppingToken.IsCancellationRequested &&
+            await timer.WaitForNextTickAsync(stoppingToken));
     }
 }
