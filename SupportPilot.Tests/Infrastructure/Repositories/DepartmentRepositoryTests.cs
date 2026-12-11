@@ -216,4 +216,114 @@ public sealed class DepartmentRepositoryTests : IAsyncLifetime
                 department,
                 cancellationTokenSource.Token));
     }
+
+    [Fact]
+    public async Task GetAllActiveAsync_CancelledToken_ShouldThrowOperationCanceledException()
+    {
+        // Arrange
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.GetAllActiveAsync(
+                cancellationTokenSource.Token));
+    }
+
+    [Fact]
+    public async Task GetAllActiveAsync_ShouldReturnUntrackedDepartments()
+    {
+        // Arrange
+        var department = new Department(
+            "Technical Support",
+            "Technical issues");
+
+        _context.Departments.Add(department);
+        await _context.SaveChangesAsync();
+
+        _context.ChangeTracker.Clear();
+
+        // Act
+        var result = await _repository.GetAllActiveAsync();
+
+        // Assert
+        var returnedDepartment = Assert.Single(result);
+
+        Assert.Equal(
+            EntityState.Detached,
+            _context.Entry(returnedDepartment).State);
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_CancelledToken_ShouldThrowOperationCanceledException()
+    {
+        // Arrange
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.GetByIdAsync(
+                Guid.NewGuid(),
+                cancellationTokenSource.Token));
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_ShouldReturnTrackedDepartment()
+    {
+        // Arrange
+        var department = new Department(
+            "Technical Support",
+            "Technical issues");
+
+        _context.Departments.Add(department);
+        await _context.SaveChangesAsync();
+
+        _context.ChangeTracker.Clear();
+
+        // Act
+        var result = await _repository.GetByIdAsync(department.Id);
+
+        // Assert
+        Assert.NotNull(result);
+
+        Assert.Equal(
+            EntityState.Unchanged,
+            _context.Entry(result).State);
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_CancelledToken_ShouldThrowOperationCanceledException()
+    {
+        // Arrange
+        var department = new Department(
+            "Technical Support",
+            "Original description");
+
+        _context.Departments.Add(department);
+        await _context.SaveChangesAsync();
+
+        department.Update(
+            "Updated Technical Support",
+            "Updated description");
+
+        await _repository.UpdateAsync(department);
+
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.SaveChangesAsync(
+                cancellationTokenSource.Token));
+
+        _context.ChangeTracker.Clear();
+
+        var savedDepartment = await _context.Departments
+            .AsNoTracking()
+            .FirstAsync(x => x.Id == department.Id);
+
+        Assert.Equal("Technical Support", savedDepartment.Name);
+        Assert.Equal("Original description", savedDepartment.Description);
+    }
 }

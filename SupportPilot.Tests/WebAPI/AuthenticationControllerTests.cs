@@ -15,6 +15,7 @@ using SupportPilot.Core.Entities;
 using SupportPilot.Core.Enums;
 using SupportPilot.Infrastructure.Security;
 using SupportPilot.WebAPI.Controllers;
+using SupportPilot.WebAPI.Security;
 
 namespace SupportPilot.Tests.WebAPI;
 
@@ -26,10 +27,10 @@ public class AuthenticationControllerTests
         var context = CreateContext();
 
         context.UserRepository
-    .ExistsByEmailAsync(
-        Arg.Any<string>(),
-        Arg.Any<CancellationToken>())
-    .Returns(false);
+            .ExistsByEmailAsync(
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>())
+            .Returns(false);
 
         context.PasswordHasher
             .Hash(Arg.Any<string>())
@@ -381,13 +382,19 @@ public class AuthenticationControllerTests
             RefreshTokenExpirationDays = 7
         };
 
+        var cookieSettings = new CookieSettings
+        {
+            CookieSecurePolicy = CookieSecurePolicy.SameAsRequest
+        };
+
         var controller = new AuthenticationController(
             registerService,
             loginService,
             refreshService,
             logoutService,
             Options.Create(jwtSettings),
-            redisService);
+            redisService,
+            Options.Create(cookieSettings));
 
         var httpContext = new DefaultHttpContext();
 

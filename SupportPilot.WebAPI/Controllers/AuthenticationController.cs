@@ -7,6 +7,8 @@ using SupportPilot.Application.Features.Authentication.Refresh;
 using SupportPilot.Application.Features.Authentication.Register;
 using SupportPilot.Application.Features.Authentication.Logout;
 using SupportPilot.Infrastructure.Security;
+using SupportPilot.WebAPI.Security;
+using Microsoft.AspNetCore.Http;
 
 namespace SupportPilot.WebAPI.Controllers;
 
@@ -20,6 +22,7 @@ public class AuthenticationController : ControllerBase
     private readonly RefreshTokenService _refreshTokenService;
     private readonly LogoutUserService _logoutUserService;
     private readonly IRedisService _redisService;
+    private readonly CookieSettings _cookieSettings;
 
     public AuthenticationController(
         RegisterUserService registerUserService,
@@ -27,7 +30,8 @@ public class AuthenticationController : ControllerBase
         RefreshTokenService refreshTokenService,
         LogoutUserService logoutUserService,
         IOptions<JwtSettings> jwtOptions,
-        IRedisService redisService)
+        IRedisService redisService,
+        IOptions<CookieSettings> cookieOptions)
     {
         _registerUserService = registerUserService;
         _loginUserService = loginUserService;
@@ -35,6 +39,7 @@ public class AuthenticationController : ControllerBase
         _logoutUserService = logoutUserService;
         _jwtSettings = jwtOptions.Value;
         _redisService = redisService;
+        _cookieSettings = cookieOptions.Value;
     }
 
     [HttpPost("register")]
@@ -75,28 +80,16 @@ public class AuthenticationController : ControllerBase
         Response.Cookies.Append(
             "supportpilot.access_token",
             loginResponse.AccessToken,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = Request.IsHttps,
-                SameSite = SameSiteMode.Lax,
-                Expires = DateTimeOffset.UtcNow.AddMinutes(
-                    _jwtSettings.AccessTokenExpirationMinutes),
-                IsEssential = true
-            });
+            CreateAuthCookieOptions(
+                DateTimeOffset.UtcNow.AddMinutes(
+                    _jwtSettings.AccessTokenExpirationMinutes)));
 
         Response.Cookies.Append(
             "supportpilot.refresh_token",
             loginResponse.RefreshToken,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = Request.IsHttps,
-                SameSite = SameSiteMode.Lax,
-                Expires = DateTimeOffset.UtcNow.AddDays(
-                    _jwtSettings.RefreshTokenExpirationDays),
-                IsEssential = true
-            });
+            CreateAuthCookieOptions(
+                DateTimeOffset.UtcNow.AddDays(
+                    _jwtSettings.RefreshTokenExpirationDays)));
 
         return Ok(new
         {
@@ -135,35 +128,22 @@ public class AuthenticationController : ControllerBase
         Response.Cookies.Append(
             "supportpilot.access_token",
             tokens.AccessToken,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = Request.IsHttps,
-                SameSite = SameSiteMode.Lax,
-                Expires = DateTimeOffset.UtcNow.AddMinutes(
-                    _jwtSettings.AccessTokenExpirationMinutes),
-                IsEssential = true
-            });
+            CreateAuthCookieOptions(
+                DateTimeOffset.UtcNow.AddMinutes(
+                    _jwtSettings.AccessTokenExpirationMinutes)));
 
         Response.Cookies.Append(
             "supportpilot.refresh_token",
             tokens.RefreshToken,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = Request.IsHttps,
-                SameSite = SameSiteMode.Lax,
-                Expires = DateTimeOffset.UtcNow.AddDays(
-                    _jwtSettings.RefreshTokenExpirationDays),
-                IsEssential = true
-            });
+            CreateAuthCookieOptions(
+                DateTimeOffset.UtcNow.AddDays(
+                    _jwtSettings.RefreshTokenExpirationDays)));
 
         return Ok(new
         {
             message = "Tokens refreshed successfully."
         });
     }
-
 
     [HttpPost("logout")]
     public async Task<IActionResult> Logout(
@@ -191,14 +171,12 @@ public class AuthenticationController : ControllerBase
             }
         }
 
-        // Refresh token ve access token iptal kayıtlarını SQL'e yaz.
         await _logoutUserService.ExecuteAsync(
             refreshToken,
             accessTokenId,
             accessTokenExpiresAtUtc,
             cancellationToken);
 
-        // Redis'i hızlı blacklist kontrolü için kullanmaya devam et.
         await BlacklistAccessTokenAsync(
             accessToken,
             cancellationToken);
@@ -209,6 +187,30 @@ public class AuthenticationController : ControllerBase
         {
             message = "Logged out successfully."
         });
+    }
+
+
+    private CookieOptions CreateAuthCookieOptions(
+        DateTimeOffset? expiresAt = null)
+    {
+        var secure = _cookieSettings.CookieSecurePolicy switch
+        {
+            CookieSecurePolicy.Always => true,
+            CookieSecurePolicy.SameAsRequest => Request.IsHttps,
+            CookieSecurePolicy.None => false,
+            _ => throw new InvalidOperationException(
+                "Unsupported cookie secure policy.")
+        };
+
+        return new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = secure,
+            SameSite = SameSiteMode.Lax,
+            Path = "/",
+            Expires = expiresAt,
+            IsEssential = true
+        };
     }
 
 
@@ -248,20 +250,12 @@ public class AuthenticationController : ControllerBase
 
     private void ClearAuthCookies()
     {
-        var cookieOptions = new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = Request.IsHttps,
-            SameSite = SameSiteMode.Lax,
-            Path = "/"
-        };
-
         Response.Cookies.Delete(
             "supportpilot.access_token",
-            cookieOptions);
+            CreateAuthCookieOptions());
 
         Response.Cookies.Delete(
             "supportpilot.refresh_token",
-            cookieOptions);
+            CreateAuthCookieOptions());
     }
 }

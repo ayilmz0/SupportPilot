@@ -115,6 +115,7 @@ public sealed class TicketRepository : ITicketRepository
                 requesterRole)
             .AsNoTracking()
             .OrderByDescending(ticket => ticket.CreatedAtUtc)
+            .ThenByDescending(ticket => ticket.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);

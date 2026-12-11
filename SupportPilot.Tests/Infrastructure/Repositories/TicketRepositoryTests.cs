@@ -470,4 +470,253 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
 
         Assert.Null(result);
     }
+
+
+    [Fact]
+    public async Task CountAsync_SupportAgentRole_ShouldCountOnlyAssignedTickets()
+    {
+        var agentId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+
+        var assignedTicket = new Ticket(
+            customerId, "Assigned ticket", "Description");
+
+        assignedTicket.AssignTo(agentId, Guid.NewGuid());
+
+        var anotherTicket = new Ticket(
+            customerId, "Another agent ticket", "Description");
+
+        anotherTicket.AssignTo(Guid.NewGuid(), Guid.NewGuid());
+
+        await _context.Tickets.AddRangeAsync(
+            assignedTicket, anotherTicket);
+
+        await _context.SaveChangesAsync();
+
+        var result = await _repository.CountAsync(
+            null,
+            null,
+            null,
+            null,
+            agentId,
+            UserRole.SupportAgent);
+
+        Assert.Equal(1, result);
+    }
+
+
+    [Fact]
+    public async Task GetByIdAsync_ShouldReturnUntrackedTicket()
+    {
+        var ticket = await CreateTicketAsync(
+            Guid.NewGuid(), "Existing ticket");
+
+        _context.ChangeTracker.Clear();
+
+        var result = await _repository.GetByIdAsync(ticket.Id);
+
+        Assert.NotNull(result);
+
+        var entry = _context.Entry(result);
+
+        Assert.Equal(
+            EntityState.Detached,
+            entry.State);
+    }
+
+
+    [Fact]
+    public async Task GetAllAsync_LastPage_ShouldReturnRemainingTickets()
+    {
+        var customerId = Guid.NewGuid();
+
+        for (var i = 1; i <= 5; i++)
+        {
+            await CreateTicketAsync(customerId, $"Ticket {i}");
+        }
+
+        var result = await _repository.GetAllAsync(
+            3, 2, null, null, null, null,
+            customerId, UserRole.Customer);
+
+        var ticket = Assert.Single(result);
+
+        Assert.Equal(customerId, ticket.CustomerId);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_PageBeyondAvailableRange_ShouldReturnEmptyList()
+    {
+        var customerId = Guid.NewGuid();
+
+        await CreateTicketAsync(customerId, "First ticket");
+        await CreateTicketAsync(customerId, "Second ticket");
+
+        var result = await _repository.GetAllAsync(
+            5, 2, null, null, null, null,
+            customerId, UserRole.Customer);
+
+        Assert.Empty(result);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_ShouldReturnUntrackedTickets()
+    {
+        var customerId = Guid.NewGuid();
+
+        await CreateTicketAsync(customerId, "First ticket");
+        await CreateTicketAsync(customerId, "Second ticket");
+
+        _context.ChangeTracker.Clear();
+
+        var result = await _repository.GetAllAsync(
+            1, 10, null, null, null, null,
+            customerId, UserRole.Customer);
+
+        Assert.NotEmpty(result);
+
+        foreach (var ticket in result)
+        {
+            Assert.Equal(
+                EntityState.Detached,
+                _context.Entry(ticket).State);
+        }
+
+
+    }
+    [Fact]
+    public async Task AddAsync_CancelledToken_ShouldThrowOperationCanceledException()
+    {
+        // Arrange
+        var ticket = new Ticket(
+            Guid.NewGuid(),
+            "Cancelled ticket",
+            "Description");
+
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.AddAsync(
+                ticket,
+                cancellationTokenSource.Token));
+
+        var ticketExists = await _context.Tickets
+            .AsNoTracking()
+            .AnyAsync(x => x.Id == ticket.Id);
+
+        Assert.False(ticketExists);
+    }
+
+    [Fact]
+    public async Task CustomerExistsAsync_CancelledToken_ShouldThrowOperationCanceledException()
+    {
+        // Arrange
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.CustomerExistsAsync(
+                Guid.NewGuid(),
+                cancellationTokenSource.Token));
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_CancelledToken_ShouldThrowOperationCanceledException()
+    {
+        // Arrange
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.GetByIdAsync(
+                Guid.NewGuid(),
+                cancellationTokenSource.Token));
+    }
+
+    [Fact]
+    public async Task GetByIdForUpdateAsync_CancelledToken_ShouldThrowOperationCanceledException()
+    {
+        // Arrange
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.GetByIdForUpdateAsync(
+                Guid.NewGuid(),
+                cancellationTokenSource.Token));
+    }
+
+    [Fact]
+    public async Task GetAllAsync_CancelledToken_ShouldThrowOperationCanceledException()
+    {
+        // Arrange
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.GetAllAsync(
+                1,
+                10,
+                null,
+                null,
+                null,
+                null,
+                Guid.NewGuid(),
+                UserRole.Admin,
+                cancellationTokenSource.Token));
+    }
+
+    [Fact]
+    public async Task CountAsync_CancelledToken_ShouldThrowOperationCanceledException()
+    {
+        // Arrange
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.CountAsync(
+                null,
+                null,
+                null,
+                null,
+                Guid.NewGuid(),
+                UserRole.Admin,
+                cancellationTokenSource.Token));
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_CancelledToken_ShouldThrowOperationCanceledException()
+    {
+        // Arrange
+        var ticket = await CreateTicketAsync(
+            Guid.NewGuid(),
+            "Original title");
+
+        ticket.UpdateDetails(
+            "Updated title",
+            "Updated description");
+
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.SaveChangesAsync(
+                cancellationTokenSource.Token));
+
+        _context.ChangeTracker.Clear();
+
+        var result = await _context.Tickets
+            .AsNoTracking()
+            .FirstAsync(x => x.Id == ticket.Id);
+
+        Assert.Equal("Original title", result.Title);
+    }
 }
