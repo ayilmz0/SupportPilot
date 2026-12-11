@@ -64,3 +64,5 @@
 
 coverage-report-latest/* linguist-vendored
 coverage-report/* linguist-vendored
+
+*.html linguist-detectable=false
