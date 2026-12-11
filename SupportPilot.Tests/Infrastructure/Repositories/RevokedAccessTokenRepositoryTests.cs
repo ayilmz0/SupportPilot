@@ -172,4 +172,131 @@ public sealed class RevokedAccessTokenRepositoryTests : IAsyncLifetime
         Assert.Equal(1, deletedCount);
         Assert.False(await _repository.ExistsAsync("boundary-token"));
     }
+
+    [Fact]
+    public async Task AddAsync_ExistingToken_ShouldPreserveOriginalExpiration()
+    {
+        // Arrange
+        const string tokenId = "jwt-token-preserve-expiration";
+
+        var originalExpiration = DateTime.UtcNow.AddMinutes(15);
+        var newExpiration = DateTime.UtcNow.AddMinutes(30);
+
+        await _repository.AddAsync(tokenId, originalExpiration);
+
+        // Act
+        await _repository.AddAsync(tokenId, newExpiration);
+
+        // Assert
+        var savedToken = await _context.RevokedAccessTokens
+            .AsNoTracking()
+            .SingleAsync(x => x.TokenId == tokenId);
+
+        Assert.Equal(originalExpiration, savedToken.ExpiresAtUtc);
+    }
+
+    [Fact]
+    public async Task ExistsAsync_MultipleTokens_ShouldFindCorrectToken()
+    {
+        // Arrange
+        await _repository.AddAsync(
+            "jwt-token-a",
+            DateTime.UtcNow.AddMinutes(10));
+
+        await _repository.AddAsync(
+            "jwt-token-b",
+            DateTime.UtcNow.AddMinutes(20));
+
+        await _repository.AddAsync(
+            "jwt-token-c",
+            DateTime.UtcNow.AddMinutes(30));
+
+        // Act
+        var result = await _repository.ExistsAsync("jwt-token-b");
+
+        // Assert
+        Assert.True(result);
+        Assert.False(await _repository.ExistsAsync("jwt-token-d"));
+    }
+
+    [Fact]
+    public async Task DeleteExpiredAsync_AllTokensExpired_ShouldDeleteAllRecords()
+    {
+        // Arrange
+        var utcNow = DateTime.UtcNow;
+
+        await _repository.AddAsync(
+            "expired-token-a",
+            utcNow.AddMinutes(-10));
+
+        await _repository.AddAsync(
+            "expired-token-b",
+            utcNow.AddMinutes(-5));
+
+        // Act
+        var deletedCount = await _repository.DeleteExpiredAsync(utcNow);
+
+        // Assert
+        Assert.Equal(2, deletedCount);
+
+        var remainingCount = await _context.RevokedAccessTokens.CountAsync();
+
+        Assert.Equal(0, remainingCount);
+    }
+
+    [Fact]
+    public async Task DeleteExpiredAsync_EmptyDatabase_ShouldReturnZero()
+    {
+        // Arrange
+        var utcNow = DateTime.UtcNow;
+
+        // Act
+        var deletedCount = await _repository.DeleteExpiredAsync(utcNow);
+
+        // Assert
+        Assert.Equal(0, deletedCount);
+    }
+
+    [Fact]
+    public async Task AddAsync_CancelledToken_ShouldThrowOperationCanceledException()
+    {
+        // Arrange
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.AddAsync(
+                "cancelled-token",
+                DateTime.UtcNow.AddMinutes(15),
+                cancellationTokenSource.Token));
+    }
+
+    [Fact]
+    public async Task ExistsAsync_CancelledToken_ShouldThrowOperationCanceledException()
+    {
+        // Arrange
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.ExistsAsync(
+                "cancelled-token",
+                cancellationTokenSource.Token));
+    }
+
+    [Fact]
+    public async Task DeleteExpiredAsync_CancelledToken_ShouldThrowOperationCanceledException()
+    {
+        // Arrange
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.DeleteExpiredAsync(
+                DateTime.UtcNow,
+                cancellationTokenSource.Token));
+    }
 }

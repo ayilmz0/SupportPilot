@@ -1,31 +1,51 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
+using SupportPilot.Application;
+using SupportPilot.Application.Common.Interfaces;
 using SupportPilot.Infrastructure;
 using SupportPilot.Infrastructure.Data;
 using SupportPilot.Infrastructure.Data.Seed;
-using SupportPilot.Application;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
-using System.Text;
 using SupportPilot.Infrastructure.Security;
-using Microsoft.OpenApi;
+using SupportPilot.WebAPI.Middleware;
+using SupportPilot.WebAPI.Security;
 using System.IdentityModel.Tokens.Jwt;
-using SupportPilot.Application.Common.Interfaces;
+using System.Text;
+using SupportPilot.WebAPI.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
+
+builder.Services.Configure<CookieSettings>(
+    builder.Configuration.GetSection(CookieSettings.SectionName));
+
 builder.Services.AddApplication();
+
+
+var allowedOrigins = builder.Configuration
+    .GetSection("Security:AllowedOrigins")
+    .Get<string[]>()
+    ?? [];
+
+if (allowedOrigins.Length == 0)
+{
+    throw new InvalidOperationException(
+        "Security:AllowedOrigins configuration is missing.");
+}
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("ReactFrontend", policy =>
     {
         policy
-            .WithOrigins("http://localhost:53562")
+            .WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
     });
 });
+
 
 var jwtSettings = builder.Configuration
     .GetSection(JwtSettings.SectionName)
@@ -50,9 +70,13 @@ builder.Services
             ValidAudience = jwtSettings.Audience,
 
             ValidateLifetime = true,
+            RequireExpirationTime = true,
+            RequireSignedTokens = true,
 
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = signingKey,
+
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
 
             ClockSkew = TimeSpan.Zero
         };
@@ -206,9 +230,14 @@ if (app.Environment.IsDevelopment())
         adminPassword);
 }
 
+
 app.UseHttpsRedirection();
 
+app.UseRouting();
+
 app.UseCors("ReactFrontend");
+
+app.UseMiddleware<CsrfProtectionMiddleware>();
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -216,3 +245,5 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+public partial class Program { }

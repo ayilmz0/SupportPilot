@@ -13,6 +13,7 @@ using SupportPilot.Application.Features.Tickets.UpdateTicket;
 namespace SupportPilot.WebAPI.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
 public class TicketsController : ControllerBase
 {

@@ -292,4 +292,182 @@ public sealed class RefreshTokenRepositoryTests : IAsyncLifetime
         Assert.False(newTokenExists);
     }
 
+
+    [Fact]
+    public async Task GetByTokenHashAsync_RevokedToken_ShouldStillReturnToken()
+    {
+        // Arrange
+        var user = await CreateUserAsync();
+
+        var token = CreateRefreshToken(
+            user.Id,
+            "revoked-lookup-hash");
+
+        token.Revoke();
+
+        await _repository.AddAsync(token);
+
+        // Act
+        var result = await _repository.GetByTokenHashAsync(
+            "revoked-lookup-hash");
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal(token.Id, result.Id);
+        Assert.False(result.IsActive);
+    }
+
+    [Fact]
+    public async Task RevokeByTokenHashAsync_ExpiredToken_ShouldNotRevokeAgain()
+    {
+        // Arrange
+        var user = await CreateUserAsync();
+
+        var token = CreateRefreshToken(
+            user.Id,
+            "expired-token-hash");
+
+        await _repository.AddAsync(token);
+
+        var expiredDate = DateTime.UtcNow.AddDays(-1);
+
+        await _context.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE RefreshTokens SET ExpiresAtUtc = {expiredDate} WHERE Id = {token.Id}");
+
+        _context.ChangeTracker.Clear();
+
+        // Act
+        await _repository.RevokeByTokenHashAsync(
+            "expired-token-hash");
+
+        // Assert
+        var savedToken = await _context.RefreshTokens
+            .AsNoTracking()
+            .FirstAsync(x => x.Id == token.Id);
+
+        Assert.Null(savedToken.RevokedAtUtc);
+        Assert.False(savedToken.IsActive);
+    }
+
+    [Fact]
+    public async Task AddAsync_CancelledToken_ShouldThrowOperationCanceledException()
+    {
+        // Arrange
+        var user = await CreateUserAsync();
+
+        var token = CreateRefreshToken(
+            user.Id,
+            "cancelled-add-hash");
+
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.AddAsync(
+                token,
+                cancellationTokenSource.Token));
+
+        var tokenExists = await _context.RefreshTokens
+            .AsNoTracking()
+            .AnyAsync(x => x.Id == token.Id);
+
+        Assert.False(tokenExists);
+    }
+
+    [Fact]
+    public async Task GetByTokenHashAsync_CancelledToken_ShouldThrowOperationCanceledException()
+    {
+        // Arrange
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.GetByTokenHashAsync(
+                "cancelled-lookup-hash",
+                cancellationTokenSource.Token));
+    }
+
+    [Fact]
+    public async Task GetByTokenHashAsync_ShouldReturnTrackedEntity()
+    {
+        // Arrange
+        var user = await CreateUserAsync();
+
+        var token = CreateRefreshToken(
+            user.Id,
+            "tracked-token-hash");
+
+        await _repository.AddAsync(token);
+
+        _context.ChangeTracker.Clear();
+
+        // Act
+        var result = await _repository.GetByTokenHashAsync(
+            "tracked-token-hash");
+
+        // Assert
+        Assert.NotNull(result);
+
+        Assert.Equal(
+            EntityState.Unchanged,
+            _context.Entry(result).State);
+    }
+
+    [Fact]
+    public async Task RotateAsync_CancelledToken_ShouldNotModifyExistingToken()
+    {
+        // Arrange
+        var user = await CreateUserAsync();
+
+        var currentToken = CreateRefreshToken(
+            user.Id,
+            "cancelled-rotation-old-hash");
+
+        await _repository.AddAsync(currentToken);
+
+        var newToken = CreateRefreshToken(
+            user.Id,
+            "cancelled-rotation-new-hash");
+
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.RotateAsync(
+                currentToken,
+                newToken,
+                cancellationTokenSource.Token));
+
+        // Assert
+        _context.ChangeTracker.Clear();
+
+        var savedOldToken = await _context.RefreshTokens
+            .AsNoTracking()
+            .FirstAsync(x => x.Id == currentToken.Id);
+
+        var newTokenExists = await _context.RefreshTokens
+            .AsNoTracking()
+            .AnyAsync(x => x.Id == newToken.Id);
+
+        Assert.True(savedOldToken.IsActive);
+        Assert.Null(savedOldToken.RevokedAtUtc);
+        Assert.False(newTokenExists);
+    }
+
+    [Fact]
+    public async Task RevokeByTokenHashAsync_CancelledToken_ShouldThrowOperationCanceledException()
+    {
+        // Arrange
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.RevokeByTokenHashAsync(
+                "cancelled-revoke-hash",
+                cancellationTokenSource.Token));
+    }
 }

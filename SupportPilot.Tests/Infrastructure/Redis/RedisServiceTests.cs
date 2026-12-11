@@ -197,4 +197,116 @@ public sealed class RedisServiceTests
 
         await _connection.DisposeAsync();
     }
+
+
+    [Fact]
+    public async Task SetAsync_WhenKeyAlreadyExists_ShouldUpdateValue()
+    {
+        var key = CreateKey();
+
+        try
+        {
+            await _redisService.SetAsync(
+                key, "old-value", TimeSpan.FromMinutes(1));
+
+            await _redisService.SetAsync(
+                key, "new-value", TimeSpan.FromMinutes(1));
+
+            var result = await _redisService.GetAsync(key);
+
+            Assert.Equal("new-value", result);
+        }
+        finally
+        {
+            await _redisService.RemoveAsync(key);
+            await _connection.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task SetAsync_WhenValueIsEmpty_ShouldStoreEmptyString()
+    {
+        var key = CreateKey();
+
+        try
+        {
+            await _redisService.SetAsync(
+                key, string.Empty, TimeSpan.FromMinutes(1));
+
+            var result = await _redisService.GetAsync(key);
+
+            Assert.Equal(string.Empty, result);
+        }
+        finally
+        {
+            await _redisService.RemoveAsync(key);
+            await _connection.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task SetAsync_WhenExpirationTimePasses_ShouldReturnNull()
+    {
+        var key = CreateKey();
+
+        try
+        {
+            await _redisService.SetAsync(
+                key, "temporary-value", TimeSpan.FromSeconds(1));
+
+            await Task.Delay(TimeSpan.FromMilliseconds(1500));
+
+            var result = await _redisService.GetAsync(key);
+
+            Assert.Null(result);
+        }
+        finally
+        {
+            await _redisService.RemoveAsync(key);
+            await _connection.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task RemoveAsync_WhenKeyDoesNotExist_ShouldNotThrow()
+    {
+        var key = CreateKey();
+
+        try
+        {
+            await _redisService.RemoveAsync(key);
+
+            Assert.False(await _redisService.ExistsAsync(key));
+        }
+        finally
+        {
+            await _connection.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task SetAsync_AfterRemovingKey_ShouldCreateKeyAgain()
+    {
+        var key = CreateKey();
+
+        try
+        {
+            await _redisService.SetAsync(
+                key, "first-value", TimeSpan.FromMinutes(1));
+
+            await _redisService.RemoveAsync(key);
+
+            await _redisService.SetAsync(
+                key, "second-value", TimeSpan.FromMinutes(1));
+
+            var result = await _redisService.GetAsync(key);
+
+            Assert.Equal("second-value", result);
+        }
+        finally
+        {
+            await _redisService.RemoveAsync(key);
+            await _connection.DisposeAsync();
+        }
+    }
 }

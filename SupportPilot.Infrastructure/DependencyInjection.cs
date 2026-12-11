@@ -36,8 +36,27 @@ public static class DependencyInjection
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();
         services.AddScoped<IRevokedAccessTokenRepository, RevokedAccessTokenRepository>();
 
-        services.Configure<JwtSettings>(
-            configuration.GetSection(JwtSettings.SectionName));
+        services
+    .AddOptions<JwtSettings>()
+    .Bind(configuration.GetSection(JwtSettings.SectionName))
+    .Validate(
+        settings =>
+            !string.IsNullOrWhiteSpace(settings.Secret) &&
+            System.Text.Encoding.UTF8.GetByteCount(settings.Secret) >= 32,
+        "JWT Secret must contain at least 32 bytes.")
+    .Validate(
+        settings => !string.IsNullOrWhiteSpace(settings.Issuer),
+        "JWT Issuer cannot be empty.")
+    .Validate(
+        settings => !string.IsNullOrWhiteSpace(settings.Audience),
+        "JWT Audience cannot be empty.")
+    .Validate(
+        settings => settings.AccessTokenExpirationMinutes > 0,
+        "Access token expiration must be greater than zero.")
+    .Validate(
+        settings => settings.RefreshTokenExpirationDays > 0,
+        "Refresh token expiration must be greater than zero.")
+    .ValidateOnStart();
 
         var redisConnectionString =
     configuration["Redis:ConnectionString"]
