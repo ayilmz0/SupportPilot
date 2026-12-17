@@ -1,0 +1,29 @@
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: supportpilot-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - supportpilot-redis-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build:
+      context: ./supportpilot.frontend
+      dockerfile: Dockerfile
+    container_name: supportpilot-frontend
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+volumes:
+  supportpilot-redis-data:
+    external: true
+    name: 92ed3eeb6125e0f791aadf8c2847ca34834659544b6c4efa92f627139c75be1e
