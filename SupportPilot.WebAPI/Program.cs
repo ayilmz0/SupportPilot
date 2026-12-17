@@ -210,7 +210,16 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+
+    app.UseSwaggerUI(options =>
+    {
+        options.UseRequestInterceptor(
+            "(request) => {" +
+            "request.headers['X-CSRF-Protection'] = '1';" +
+            "return request;" +
+            "}"
+        );
+    });
 
     using var scope = app.Services.CreateScope();
 

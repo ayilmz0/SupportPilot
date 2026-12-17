@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/Solution Items/">
+    <File Path=".env" />
     <File Path="compose.yml" />
   </Folder>
   <Project Path="SupportPilot.Application/SupportPilot.Application.csproj" />
