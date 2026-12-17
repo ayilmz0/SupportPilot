@@ -19,4 +19,10 @@ public interface IRedisService
     Task<bool> ExistsAsync(
         string key,
         CancellationToken cancellationToken = default);
+
+    Task<bool> SetIfNotExistsAsync(
+        string key,
+        string value,
+        TimeSpan expiration,
+        CancellationToken cancellationToken = default);
 }

@@ -1,4 +1,5 @@
-﻿using SupportPilot.Application.Common.Interfaces;
+﻿using StackExchange.Redis;
+using SupportPilot.Application.Common.Interfaces;
 
 namespace SupportPilot.Infrastructure.Redis;
 
@@ -58,6 +59,22 @@ public sealed class RedisService : IRedisService
 
         return await _redisConnection.Database
             .KeyExistsAsync(key)
+            .WaitAsync(cancellationToken);
+    }
+
+    public async Task<bool> SetIfNotExistsAsync(
+        string key,
+        string value,
+        TimeSpan expiration,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return await _redisConnection.Database.StringSetAsync(
+            key,
+            value,
+            expiration,
+            When.NotExists)
             .WaitAsync(cancellationToken);
     }
 }
