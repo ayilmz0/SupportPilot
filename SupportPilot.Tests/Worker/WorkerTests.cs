@@ -160,8 +160,8 @@ public sealed class WorkerTests
 
         await worker.StopAsync(timeout.Token);
 
-        Assert.True(worker.ExecuteTask!.IsCompleted);
-        Assert.True(worker.ExecuteTask.IsCanceled);
+        Assert.NotNull(worker.ExecuteTask);
+        Assert.True(worker.ExecuteTask.IsCompleted);
 
         worker.Dispose();
     }

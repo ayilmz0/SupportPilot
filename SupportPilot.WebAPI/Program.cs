@@ -7,8 +7,10 @@ using SupportPilot.Infrastructure;
 using SupportPilot.Infrastructure.Data;
 using SupportPilot.Infrastructure.Data.Seed;
 using SupportPilot.Infrastructure.Security;
+using SupportPilot.WebAPI.Hubs;
 using SupportPilot.WebAPI.Middleware;
 using SupportPilot.WebAPI.Security;
+using SupportPilot.WebAPI.Services;
 using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 
@@ -183,6 +185,8 @@ builder.Services
 builder.Services.AddAuthorization();
 
 builder.Services.AddControllers();
+builder.Services.AddSignalR();
+builder.Services.AddScoped<IRealtimeNotificationService, RealtimeNotificationService>();
 builder.Services.AddEndpointsApiExplorer();
 
 
@@ -252,6 +256,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.MapHub<NotificationHub>("/hubs/notifications");
 
 app.Run();
 

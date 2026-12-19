@@ -2,9 +2,12 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SupportPilot.Application.Abstractions.Persistence;
 using SupportPilot.Application.Common.Interfaces;
+using SupportPilot.Application.Events.Tickets;
 using SupportPilot.Application.Features.Tickets.CreateTicket;
 using SupportPilot.Application.Features.Tickets.GetTicketById;
 using SupportPilot.Application.Features.Tickets.GetAllTickets;
@@ -15,9 +18,8 @@ using SupportPilot.Application.Features.Tickets.AnalyzeTicket;
 using SupportPilot.Core.Entities;
 using SupportPilot.Core.Enums;
 using SupportPilot.WebAPI.Controllers;
+using SupportPilot.WebAPI.Services;
 using Xunit;
-using Microsoft.Extensions.Logging;
-using SupportPilot.Application.Events.Tickets;
 
 namespace SupportPilot.Tests.WebAPI;
 
@@ -32,8 +34,10 @@ public class TicketsControllerTests
     private readonly Guid _agentId = Guid.NewGuid();
     private readonly Guid _departmentId = Guid.NewGuid();
     private readonly Guid _ticketId = Guid.NewGuid();
+
     private readonly IMessagePublisher _messagePublisher;
     private readonly ILogger<CreateTicketService> _logger;
+    private readonly IRealtimeNotificationService _notificationService;
 
     public TicketsControllerTests()
     {
@@ -42,6 +46,7 @@ public class TicketsControllerTests
         _departmentRepository = Substitute.For<IDepartmentRepository>();
         _messagePublisher = Substitute.For<IMessagePublisher>();
         _logger = Substitute.For<ILogger<CreateTicketService>>();
+        _notificationService = Substitute.For<IRealtimeNotificationService>();
 
         _controller = CreateController(
             _customerId,
@@ -87,7 +92,9 @@ public class TicketsControllerTests
                 _departmentRepository),
             new UpdateTicketStatusService(_ticketRepository),
             new AnalyzeTicketService(_ticketRepository),
-            new UpdateTicketService(_ticketRepository));
+            new UpdateTicketService(_ticketRepository),
+            _notificationService,
+            NullLogger<TicketsController>.Instance);
 
         controller.ControllerContext = new ControllerContext
         {
@@ -113,7 +120,6 @@ public class TicketsControllerTests
     [Fact]
     public async Task Create_WhenValidRequest_ReturnsCreated()
     {
-        // Arrange
         _ticketRepository
             .CustomerExistsAsync(
                 _customerId,
@@ -130,12 +136,10 @@ public class TicketsControllerTests
             "Test ticket",
             "Test description");
 
-        // Act
         var result = await _controller.Create(
             request,
             CancellationToken.None);
 
-        // Assert
         var createdResult =
             Assert.IsType<CreatedAtActionResult>(result);
 
@@ -145,24 +149,28 @@ public class TicketsControllerTests
             .AddAsync(
                 Arg.Any<Ticket>(),
                 Arg.Any<CancellationToken>());
+
+        await _notificationService.Received(1)
+            .SendToRoleAsync(
+                "SupportAgent",
+                "New Ticket Created",
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Create_WhenUserIdentityIsInvalid_ReturnsUnauthorized()
     {
-        // Arrange
         var controller = CreateController();
 
         var request = new CreateTicketRequest(
             "Test ticket",
             "Test description");
 
-        // Act
         var result = await controller.Create(
             request,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<UnauthorizedObjectResult>(result);
 
         await _ticketRepository.DidNotReceive()
@@ -174,7 +182,6 @@ public class TicketsControllerTests
     [Fact]
     public async Task Create_WhenCustomerDoesNotExist_ReturnsBadRequest()
     {
-        // Arrange
         _ticketRepository
             .CustomerExistsAsync(
                 _customerId,
@@ -185,13 +192,18 @@ public class TicketsControllerTests
             "Test ticket",
             "Test description");
 
-        // Act
         var result = await _controller.Create(
             request,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<BadRequestObjectResult>(result);
+
+        await _notificationService.DidNotReceive()
+            .SendToRoleAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>());
     }
 
     // UPDATE
@@ -199,7 +211,6 @@ public class TicketsControllerTests
     [Fact]
     public async Task Update_WhenValidRequest_ReturnsOk()
     {
-        // Arrange
         var ticket = CreateTicket();
 
         _ticketRepository
@@ -216,13 +227,11 @@ public class TicketsControllerTests
             "Updated title",
             "Updated description");
 
-        // Act
         var result = await _controller.Update(
             _ticketId,
             request,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<OkObjectResult>(result);
 
         Assert.Equal("Updated title", ticket.Title);
@@ -234,27 +243,23 @@ public class TicketsControllerTests
     [Fact]
     public async Task Update_WhenUserIdentityIsInvalid_ReturnsUnauthorized()
     {
-        // Arrange
         var controller = CreateController();
 
         var request = new UpdateTicketRequest(
             "Updated title",
             "Updated description");
 
-        // Act
         var result = await controller.Update(
             _ticketId,
             request,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<UnauthorizedObjectResult>(result);
     }
 
     [Fact]
     public async Task Update_WhenTicketDoesNotBelongToCustomer_ReturnsBadRequest()
     {
-        // Arrange
         var ticket = new Ticket(
             Guid.NewGuid(),
             "Other customer ticket",
@@ -270,13 +275,11 @@ public class TicketsControllerTests
             "Updated title",
             "Updated description");
 
-        // Act
         var result = await _controller.Update(
             _ticketId,
             request,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<BadRequestObjectResult>(result);
 
         await _ticketRepository.DidNotReceive()
@@ -288,7 +291,6 @@ public class TicketsControllerTests
     [Fact]
     public async Task GetById_WhenTicketExists_ReturnsOk()
     {
-        // Arrange
         var ticket = CreateTicket();
 
         _ticketRepository
@@ -297,34 +299,28 @@ public class TicketsControllerTests
                 Arg.Any<CancellationToken>())
             .Returns(ticket);
 
-        // Act
         var result = await _controller.GetById(
             _ticketId,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<OkObjectResult>(result);
     }
 
     [Fact]
     public async Task GetById_WhenUserIdentityIsInvalid_ReturnsUnauthorized()
     {
-        // Arrange
         var controller = CreateController();
 
-        // Act
         var result = await controller.GetById(
             _ticketId,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<UnauthorizedObjectResult>(result);
     }
 
     [Fact]
     public async Task GetById_WhenRoleIsInvalid_ReturnsUnauthorized()
     {
-        // Arrange
         var controller = new TicketsController(
             new CreateTicketService(
                 _ticketRepository,
@@ -338,7 +334,9 @@ public class TicketsControllerTests
                 _departmentRepository),
             new UpdateTicketStatusService(_ticketRepository),
             new AnalyzeTicketService(_ticketRepository),
-            new UpdateTicketService(_ticketRepository));
+            new UpdateTicketService(_ticketRepository),
+            _notificationService,
+            NullLogger<TicketsController>.Instance);
 
         controller.ControllerContext = new ControllerContext
         {
@@ -357,31 +355,26 @@ public class TicketsControllerTests
             }
         };
 
-        // Act
         var result = await controller.GetById(
             _ticketId,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<UnauthorizedObjectResult>(result);
     }
 
     [Fact]
     public async Task GetById_WhenTicketIsNotFound_ReturnsNotFound()
     {
-        // Arrange
         _ticketRepository
             .GetByIdAsync(
                 _ticketId,
                 Arg.Any<CancellationToken>())
             .Returns((Ticket?)null);
 
-        // Act
         var result = await _controller.GetById(
             _ticketId,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<NotFoundObjectResult>(result);
     }
 
@@ -390,7 +383,6 @@ public class TicketsControllerTests
     [Fact]
     public async Task GetAll_WhenValidRequest_ReturnsOk()
     {
-        // Arrange
         var ticket = CreateTicket();
 
         _ticketRepository
@@ -417,11 +409,9 @@ public class TicketsControllerTests
                 Arg.Any<CancellationToken>())
             .Returns(1);
 
-        // Act
         var result = await _controller.GetAll(
             cancellationToken: CancellationToken.None);
 
-        // Assert
         var okResult = Assert.IsType<OkObjectResult>(result);
 
         Assert.NotNull(okResult.Value);
@@ -430,21 +420,17 @@ public class TicketsControllerTests
     [Fact]
     public async Task GetAll_WhenUserIdentityIsInvalid_ReturnsUnauthorized()
     {
-        // Arrange
         var controller = CreateController();
 
-        // Act
         var result = await controller.GetAll(
             cancellationToken: CancellationToken.None);
 
-        // Assert
         Assert.IsType<UnauthorizedObjectResult>(result);
     }
 
     [Fact]
     public async Task GetAll_WhenRoleIsInvalid_ReturnsUnauthorized()
     {
-        // Arrange
         var controller = CreateController();
 
         var identity = new ClaimsIdentity(
@@ -460,23 +446,19 @@ public class TicketsControllerTests
         controller.ControllerContext.HttpContext.User =
             new ClaimsPrincipal(identity);
 
-        // Act
         var result = await controller.GetAll(
             cancellationToken: CancellationToken.None);
 
-        // Assert
         Assert.IsType<UnauthorizedObjectResult>(result);
     }
 
     [Fact]
     public async Task GetAll_WhenPageIsInvalid_ReturnsBadRequest()
     {
-        // Act
         var result = await _controller.GetAll(
             page: 0,
             cancellationToken: CancellationToken.None);
 
-        // Assert
         Assert.IsType<BadRequestObjectResult>(result);
     }
 
@@ -485,7 +467,6 @@ public class TicketsControllerTests
     [Fact]
     public async Task Assign_WhenValidRequest_ReturnsOk()
     {
-        // Arrange
         var ticket = CreateTicket();
 
         var agent = new User(
@@ -528,13 +509,11 @@ public class TicketsControllerTests
             _agentId,
             _departmentId);
 
-        // Act
         var result = await controller.Assign(
             _ticketId,
             request,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<OkObjectResult>(result);
 
         Assert.Equal(_agentId, ticket.AssignedAgentId);
@@ -542,12 +521,18 @@ public class TicketsControllerTests
 
         await _ticketRepository.Received(1)
             .SaveChangesAsync(Arg.Any<CancellationToken>());
+
+        await _notificationService.Received(1)
+            .SendToUserAsync(
+                _agentId.ToString(),
+                "New Ticket Assigned",
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Assign_WhenTicketIdIsInvalid_ReturnsBadRequest()
     {
-        // Arrange
         var controller = CreateController(
             _customerId,
             UserRole.Admin);
@@ -556,13 +541,11 @@ public class TicketsControllerTests
             _agentId,
             _departmentId);
 
-        // Act
         var result = await controller.Assign(
             Guid.Empty,
             request,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<BadRequestObjectResult>(result);
     }
 
@@ -571,21 +554,19 @@ public class TicketsControllerTests
     [Fact]
     public async Task UpdateStatus_WhenAgentIdentityIsInvalid_ReturnsUnauthorized()
     {
-        // Arrange
         var controller = CreateController();
 
         var request = new UpdateTicketStatusRequest(
             TicketStatus.InProgress);
 
-        // Act
         var result = await controller.UpdateStatus(
             _ticketId,
             request,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<UnauthorizedObjectResult>(result);
     }
+
 
     [Fact]
     public async Task UpdateStatus_WhenTransitionIsUnsupported_ReturnsBadRequest()
@@ -598,6 +579,14 @@ public class TicketsControllerTests
         var ticket = CreateTicket();
         ticket.AssignTo(_agentId, _departmentId);
 
+        // GetTicketByIdService uses GetByIdAsync.
+        _ticketRepository
+            .GetByIdAsync(
+                _ticketId,
+                Arg.Any<CancellationToken>())
+            .Returns(ticket);
+
+        // UpdateTicketStatusService uses GetByIdForUpdateAsync.
         _ticketRepository
             .GetByIdForUpdateAsync(
                 _ticketId,
@@ -615,18 +604,36 @@ public class TicketsControllerTests
 
         // Assert
         Assert.IsType<BadRequestObjectResult>(result);
+
+        // Unsupported transition must not persist changes.
+        await _ticketRepository.DidNotReceive()
+            .SaveChangesAsync(Arg.Any<CancellationToken>());
+
+        // Failed status update must not send a notification.
+        await _notificationService.DidNotReceive()
+            .SendToUserAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>());
     }
+
 
     [Fact]
     public async Task UpdateStatus_WhenTicketIsAnalyzed_ReturnsOk()
     {
-        // Arrange
         var controller = CreateController(
             _agentId,
             UserRole.SupportAgent);
 
         var ticket = CreateTicket();
         ticket.AssignTo(_agentId, _departmentId);
+
+        _ticketRepository
+            .GetByIdAsync(
+                _ticketId,
+                Arg.Any<CancellationToken>())
+            .Returns(ticket);
 
         _ticketRepository
             .GetByIdForUpdateAsync(
@@ -638,7 +645,6 @@ public class TicketsControllerTests
             .SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
 
-        // Önce ticket analiz edilir.
         var analyzeRequest = new AnalyzeTicketRequest(
             TicketCategory.Technical,
             TicketPriority.High);
@@ -650,19 +656,23 @@ public class TicketsControllerTests
 
         Assert.IsType<OkObjectResult>(analyzeResult);
 
-        // Ardından InProgress durumuna alınır.
         var statusRequest = new UpdateTicketStatusRequest(
             TicketStatus.InProgress);
 
-        // Act
         var result = await controller.UpdateStatus(
             _ticketId,
             statusRequest,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<OkObjectResult>(result);
         Assert.Equal(TicketStatus.InProgress, ticket.Status);
+
+        await _notificationService.Received(1)
+            .SendToUserAsync(
+                _customerId.ToString(),
+                "Ticket Status Updated",
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>());
     }
 
     // ANALYZE
@@ -670,27 +680,23 @@ public class TicketsControllerTests
     [Fact]
     public async Task Analyze_WhenAgentIdentityIsInvalid_ReturnsUnauthorized()
     {
-        // Arrange
         var controller = CreateController();
 
         var request = new AnalyzeTicketRequest(
             TicketCategory.Technical,
             TicketPriority.High);
 
-        // Act
         var result = await controller.Analyze(
             _ticketId,
             request,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<UnauthorizedObjectResult>(result);
     }
 
     [Fact]
     public async Task Analyze_WhenTicketIsAssignedToAgent_ReturnsOk()
     {
-        // Arrange
         var controller = CreateController(
             _agentId,
             UserRole.SupportAgent);
@@ -712,13 +718,11 @@ public class TicketsControllerTests
             TicketCategory.Technical,
             TicketPriority.High);
 
-        // Act
         var result = await controller.Analyze(
             _ticketId,
             request,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<OkObjectResult>(result);
 
         Assert.Equal(TicketCategory.Technical, ticket.Category);
@@ -728,7 +732,6 @@ public class TicketsControllerTests
     [Fact]
     public async Task Analyze_WhenTicketIsNotAssignedToAgent_ReturnsBadRequest()
     {
-        // Arrange
         var controller = CreateController(
             _agentId,
             UserRole.SupportAgent);
@@ -745,13 +748,11 @@ public class TicketsControllerTests
             TicketCategory.Technical,
             TicketPriority.High);
 
-        // Act
         var result = await controller.Analyze(
             _ticketId,
             request,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<BadRequestObjectResult>(result);
     }
 

@@ -1,4 +1,6 @@
+
 import { useEffect, useState } from "react";
+import type { SyntheticEvent } from "react";
 
 import {
   login,
@@ -13,6 +15,14 @@ import {
 
 import type { ProfileResponse } from "./services/authService";
 
+import {
+  notificationService,
+} from "./services/notificationService";
+
+import type {
+  NotificationMessage,
+} from "./services/notificationService";
+
 import "./App.css";
 
 function App() {
@@ -23,20 +33,45 @@ function App() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // Merkezi oturum sona erme dinleyicisi.
+  const [signalRConnected, setSignalRConnected] = useState(false);
+
+  const [notifications, setNotifications] = useState<
+    NotificationMessage[]
+  >([]);
+
+  // SignalR ve oturum dinleyicileri.
   useEffect(() => {
-    const unsubscribe = onSessionExpired(() => {
+    const unsubscribeNotification =
+      notificationService.onNotification((notification) => {
+        setNotifications((previous) => [
+          notification,
+          ...previous,
+        ]);
+      });
+
+    const unsubscribeSession = onSessionExpired(() => {
       setProfile(null);
       setPassword("");
       setError(
         "Your session has expired. Please sign in again."
       );
+
+      void notificationService.stop().finally(() => {
+        setSignalRConnected(false);
+      });
     });
 
-    return unsubscribe;
+    return () => {
+      unsubscribeNotification();
+      unsubscribeSession();
+
+      void notificationService.stop();
+    };
   }, []);
 
-  async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
+  async function handleLogin(
+    event: SyntheticEvent<HTMLFormElement>
+  ) {
     event.preventDefault();
 
     setError("");
@@ -47,6 +82,9 @@ function App() {
 
       const profileData = await getMyProfile();
       setProfile(profileData);
+
+      await notificationService.start();
+      setSignalRConnected(true);
     } catch (err) {
       setError(
         err instanceof Error
@@ -63,11 +101,15 @@ function App() {
     setLoading(true);
 
     try {
+      await notificationService.stop();
+      setSignalRConnected(false);
+
       await logout();
 
       setProfile(null);
       setEmail("");
       setPassword("");
+      setNotifications([]);
     } catch (err) {
       setError(
         err instanceof Error
@@ -182,6 +224,39 @@ function App() {
           <p>Role: {profile.role}</p>
           <p>{profile.message}</p>
 
+          <p>
+            SignalR Status:{" "}
+            {signalRConnected ? "Connected" : "Disconnected"}
+          </p>
+
+          <hr />
+
+          <h3>Notifications ({notifications.length})</h3>
+
+          {notifications.length === 0 ? (
+            <p>No notifications yet.</p>
+          ) : (
+            <ul>
+              {notifications.map((notification, index) => (
+                <li
+                  key={`${notification.createdAtUtc}-${index}`}
+                >
+                  <strong>{notification.title}</strong>
+
+                  <p>{notification.message}</p>
+
+                  <small>
+                    {new Date(
+                      notification.createdAtUtc
+                    ).toLocaleString()}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <hr />
+
           <button
             type="button"
             onClick={handleProfileTest}
@@ -214,5 +289,4 @@ function App() {
 }
 
 export default App;
-
 
