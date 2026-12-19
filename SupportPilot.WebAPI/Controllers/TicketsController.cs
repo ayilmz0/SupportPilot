@@ -1,14 +1,15 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using SupportPilot.Application.Features.Tickets.CreateTicket;
-using SupportPilot.Application.Features.Tickets.GetTicketById;
-using SupportPilot.Application.Features.Tickets.GetAllTickets;
-using SupportPilot.Application.Features.Tickets.AssignTicket;
-using SupportPilot.Core.Enums;
-using System.Security.Claims;
-using SupportPilot.Application.Features.Tickets.UpdateTicketStatus;
 using SupportPilot.Application.Features.Tickets.AnalyzeTicket;
+using SupportPilot.Application.Features.Tickets.AssignTicket;
+using SupportPilot.Application.Features.Tickets.CreateTicket;
+using SupportPilot.Application.Features.Tickets.GetAllTickets;
+using SupportPilot.Application.Features.Tickets.GetTicketById;
 using SupportPilot.Application.Features.Tickets.UpdateTicket;
+using SupportPilot.Application.Features.Tickets.UpdateTicketStatus;
+using SupportPilot.Core.Enums;
+using SupportPilot.WebAPI.Services;
+using System.Security.Claims;
 
 namespace SupportPilot.WebAPI.Controllers;
 
@@ -24,6 +25,8 @@ public class TicketsController : ControllerBase
     private readonly UpdateTicketStatusService _updateTicketStatusService;
     private readonly AnalyzeTicketService _analyzeTicketService;
     private readonly UpdateTicketService _updateTicketService;
+    private readonly IRealtimeNotificationService _notificationService;
+    private readonly ILogger<TicketsController> _logger;
 
     public TicketsController(
         CreateTicketService createTicketService,
@@ -32,7 +35,9 @@ public class TicketsController : ControllerBase
         AssignTicketService assignTicketService,
         UpdateTicketStatusService updateTicketStatusService,
         AnalyzeTicketService analyzeTicketService,
-        UpdateTicketService updateTicketService)
+        UpdateTicketService updateTicketService,
+        IRealtimeNotificationService notificationService,
+        ILogger<TicketsController> logger)
     {
         _createTicketService = createTicketService;
         _getTicketByIdService = getTicketByIdService;
@@ -41,8 +46,9 @@ public class TicketsController : ControllerBase
         _updateTicketStatusService = updateTicketStatusService;
         _analyzeTicketService = analyzeTicketService;
         _updateTicketService = updateTicketService;
+        _notificationService = notificationService;
+        _logger = logger;
     }
-
 
     [Authorize(Roles = "Customer")]
     [HttpPost]
@@ -67,14 +73,26 @@ public class TicketsController : ControllerBase
             cancellationToken);
 
         if (result.IsFailure)
-            return BadRequest(new { error = result.Error });
+        {
+            return BadRequest(new
+            {
+                error = result.Error
+            });
+        }
+
+        await SendNotificationSafelyAsync(
+            () => _notificationService.SendToRoleAsync(
+                "SupportAgent",
+                "New Ticket Created",
+                $"A new support ticket has been created. Ticket ID: {result.Value}",
+                cancellationToken),
+            "New Ticket Created");
 
         return CreatedAtAction(
             nameof(GetById),
             new { id = result.Value },
             new { id = result.Value });
     }
-
 
     [Authorize(Roles = "Customer")]
     [HttpPut("{ticketId:guid}")]
@@ -101,14 +119,18 @@ public class TicketsController : ControllerBase
             cancellationToken);
 
         if (result.IsFailure)
-            return BadRequest(new { error = result.Error });
+        {
+            return BadRequest(new
+            {
+                error = result.Error
+            });
+        }
 
         return Ok(new
         {
             message = "Ticket updated successfully."
         });
     }
-
 
     [Authorize]
     [HttpGet("{id:guid}")]
@@ -147,12 +169,15 @@ public class TicketsController : ControllerBase
             cancellationToken);
 
         if (result.IsFailure)
-            return NotFound(new { error = result.Error });
+        {
+            return NotFound(new
+            {
+                error = result.Error
+            });
+        }
 
         return Ok(result.Value);
     }
-
-
 
     [Authorize]
     [HttpGet]
@@ -201,11 +226,15 @@ public class TicketsController : ControllerBase
             cancellationToken);
 
         if (result.IsFailure)
-            return BadRequest(new { error = result.Error });
+        {
+            return BadRequest(new
+            {
+                error = result.Error
+            });
+        }
 
         return Ok(result.Value);
     }
-
 
     [Authorize(Roles = "Admin")]
     [HttpPost("{ticketId:guid}/assign")]
@@ -221,14 +250,26 @@ public class TicketsController : ControllerBase
             cancellationToken);
 
         if (result.IsFailure)
-            return BadRequest(new { error = result.Error });
+        {
+            return BadRequest(new
+            {
+                error = result.Error
+            });
+        }
+
+        await SendNotificationSafelyAsync(
+            () => _notificationService.SendToUserAsync(
+                request.AgentId.ToString(),
+                "New Ticket Assigned",
+                $"A new ticket has been assigned to you. Ticket ID: {ticketId}",
+                cancellationToken),
+            "New Ticket Assigned");
 
         return Ok(new
         {
             message = "Ticket assigned successfully."
         });
     }
-
 
     [Authorize(Roles = "SupportAgent")]
     [HttpPut("{ticketId:guid}/status")]
@@ -238,13 +279,41 @@ public class TicketsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var agentIdValue = User.FindFirstValue(
-            System.Security.Claims.ClaimTypes.NameIdentifier);
+            ClaimTypes.NameIdentifier);
 
         if (!Guid.TryParse(agentIdValue, out var agentId))
+        {
             return Unauthorized(new
             {
                 error = "Invalid user identity."
             });
+        }
+
+        var ticketResult = await _getTicketByIdService.ExecuteAsync(
+            ticketId,
+            agentId,
+            UserRole.SupportAgent,
+            cancellationToken);
+
+        if (ticketResult.IsFailure)
+        {
+            return NotFound(new
+            {
+                error = ticketResult.Error
+            });
+        }
+
+        var ticket = ticketResult.Value;
+
+        if (ticket is null)
+        {
+            return NotFound(new
+            {
+                error = "Ticket not found."
+            });
+        }
+
+        var customerId = ticket.CustomerId;
 
         var result = await _updateTicketStatusService.ExecuteAsync(
             ticketId,
@@ -253,14 +322,26 @@ public class TicketsController : ControllerBase
             cancellationToken);
 
         if (result.IsFailure)
-            return BadRequest(new { error = result.Error });
+        {
+            return BadRequest(new
+            {
+                error = result.Error
+            });
+        }
+
+        await SendNotificationSafelyAsync(
+            () => _notificationService.SendToUserAsync(
+                customerId.ToString(),
+                "Ticket Status Updated",
+                $"Your ticket status has been changed to {request.Status}. Ticket ID: {ticketId}",
+                cancellationToken),
+            "Ticket Status Updated");
 
         return Ok(new
         {
             message = "Ticket status updated successfully."
         });
     }
-
 
     [Authorize(Roles = "SupportAgent")]
     [HttpPut("{ticketId:guid}/analyze")]
@@ -288,7 +369,12 @@ public class TicketsController : ControllerBase
             cancellationToken);
 
         if (result.IsFailure)
-            return BadRequest(new { error = result.Error });
+        {
+            return BadRequest(new
+            {
+                error = result.Error
+            });
+        }
 
         return Ok(new
         {
@@ -296,4 +382,21 @@ public class TicketsController : ControllerBase
         });
     }
 
+    private async Task SendNotificationSafelyAsync(
+        Func<Task> sendNotification,
+        string notificationType)
+    {
+        try
+        {
+            await sendNotification();
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(
+                exception,
+                "Failed to send {NotificationType} notification. " +
+                "The ticket operation was completed successfully.",
+                notificationType);
+        }
+    }
 }
