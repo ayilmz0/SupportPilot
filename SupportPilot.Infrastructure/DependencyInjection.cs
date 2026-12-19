@@ -73,6 +73,7 @@ public static class DependencyInjection
 
         services.AddSingleton<RabbitMqConnection>();
         services.AddSingleton<IMessagePublisher, RabbitMqMessagePublisher>();
+        services.AddJwtSettings(configuration);
 
         return services;
     }

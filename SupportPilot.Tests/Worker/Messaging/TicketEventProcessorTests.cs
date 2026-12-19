@@ -1,0 +1,279 @@
+﻿using System.Text;
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using NSubstitute;
+using SupportPilot.Application.Common.Interfaces;
+using SupportPilot.Application.Events.Tickets;
+using SupportPilot.Worker.Messaging;
+
+namespace SupportPilot.Tests.Worker.Messaging;
+
+public sealed class TicketEventProcessorTests
+{
+    private readonly IRedisService _redisService;
+    private readonly ILogger<TicketEventProcessor> _logger;
+    private readonly TicketEventProcessor _processor;
+    private readonly TicketCreatedEvent _ticketEvent;
+
+    public TicketEventProcessorTests()
+    {
+        _redisService = Substitute.For<IRedisService>();
+        _logger = Substitute.For<ILogger<TicketEventProcessor>>();
+
+        _processor = new TicketEventProcessor(
+            _redisService,
+            _logger);
+
+        _ticketEvent = new TicketCreatedEvent(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "Test ticket",
+            DateTime.UtcNow);
+    }
+
+    private byte[] SerializeEvent()
+    {
+        return JsonSerializer.SerializeToUtf8Bytes(_ticketEvent);
+    }
+
+    private string GetIdempotencyKey()
+    {
+        return $"supportpilot:processed:ticket-created:{_ticketEvent.TicketId}";
+    }
+
+    [Fact]
+    public async Task ProcessAsync_NewEvent_ShouldReturnProcessed()
+    {
+        _redisService
+            .GetAsync(GetIdempotencyKey(), Arg.Any<CancellationToken>())
+            .Returns((string?)null);
+
+        _redisService
+            .SetIfNotExistsAsync(
+                GetIdempotencyKey(),
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        _redisService
+            .CompleteIfValueMatchesAsync(
+                GetIdempotencyKey(),
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var result = await _processor.ProcessAsync(SerializeEvent());
+
+        Assert.Equal(TicketEventProcessingResult.Processed, result);
+
+        await _redisService.Received(1).SetIfNotExistsAsync(
+            GetIdempotencyKey(),
+            Arg.Is<string>(token =>
+                !string.IsNullOrWhiteSpace(token)),
+            Arg.Any<TimeSpan>(),
+            Arg.Any<CancellationToken>());
+
+        await _redisService.Received(1).CompleteIfValueMatchesAsync(
+            GetIdempotencyKey(),
+            Arg.Is<string>(token =>
+                !string.IsNullOrWhiteSpace(token)),
+            TimeSpan.FromDays(7),
+            Arg.Any<CancellationToken>());
+
+        await _redisService.DidNotReceive().SetAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<TimeSpan>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProcessAsync_CompletedEvent_ShouldReturnDuplicate()
+    {
+        _redisService
+            .GetAsync(GetIdempotencyKey(), Arg.Any<CancellationToken>())
+            .Returns("completed");
+
+        var result = await _processor.ProcessAsync(SerializeEvent());
+
+        Assert.Equal(TicketEventProcessingResult.Duplicate, result);
+
+        await _redisService.DidNotReceive().SetAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<TimeSpan>(),
+            Arg.Any<CancellationToken>());
+
+        await _redisService.DidNotReceive().SetIfNotExistsAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<TimeSpan>(),
+            Arg.Any<CancellationToken>());
+
+        await _redisService.DidNotReceive().CompleteIfValueMatchesAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<TimeSpan>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProcessAsync_ProcessingLockNotAcquired_ShouldReturnAlreadyProcessing()
+    {
+        _redisService
+            .GetAsync(GetIdempotencyKey(), Arg.Any<CancellationToken>())
+            .Returns((string?)null, "processing");
+
+        _redisService
+            .SetIfNotExistsAsync(
+                GetIdempotencyKey(),
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var result = await _processor.ProcessAsync(SerializeEvent());
+
+        Assert.Equal(
+            TicketEventProcessingResult.AlreadyProcessing,
+            result);
+
+        await _redisService.DidNotReceive().SetAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<TimeSpan>(),
+            Arg.Any<CancellationToken>());
+
+        await _redisService.DidNotReceive().CompleteIfValueMatchesAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<TimeSpan>(),
+            Arg.Any<CancellationToken>());
+
+        await _redisService.DidNotReceive().RemoveIfValueMatchesAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProcessAsync_WhenCompletingFails_ShouldRemoveOwnedProcessingLock()
+    {
+        _redisService
+            .GetAsync(GetIdempotencyKey(), Arg.Any<CancellationToken>())
+            .Returns((string?)null);
+
+        _redisService
+            .SetIfNotExistsAsync(
+                GetIdempotencyKey(),
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        _redisService
+            .CompleteIfValueMatchesAsync(
+                GetIdempotencyKey(),
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<bool>(
+                new InvalidOperationException("Redis unavailable.")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _processor.ProcessAsync(SerializeEvent()));
+
+        await _redisService.Received(1).RemoveIfValueMatchesAsync(
+            GetIdempotencyKey(),
+            Arg.Is<string>(token =>
+                !string.IsNullOrWhiteSpace(token)),
+            Arg.Any<CancellationToken>());
+
+        await _redisService.DidNotReceive().RemoveAsync(
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProcessAsync_WhenLockOwnershipIsLost_ShouldThrowAndNotOverwriteOtherLock()
+    {
+        _redisService
+            .GetAsync(GetIdempotencyKey(), Arg.Any<CancellationToken>())
+            .Returns((string?)null);
+
+        _redisService
+            .SetIfNotExistsAsync(
+                GetIdempotencyKey(),
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        _redisService
+            .CompleteIfValueMatchesAsync(
+                GetIdempotencyKey(),
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _processor.ProcessAsync(SerializeEvent()));
+
+        Assert.Contains("lock was lost", exception.Message);
+
+        await _redisService.Received(1).RemoveIfValueMatchesAsync(
+            GetIdempotencyKey(),
+            Arg.Is<string>(token =>
+                !string.IsNullOrWhiteSpace(token)),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProcessAsync_InvalidJson_ShouldThrowJsonException()
+    {
+        await Assert.ThrowsAsync<JsonException>(
+            () => _processor.ProcessAsync(
+                Encoding.UTF8.GetBytes("{invalid json")));
+    }
+
+    [Fact]
+    public async Task ProcessAsync_NullJson_ShouldThrowJsonException()
+    {
+        var body = Encoding.UTF8.GetBytes("null");
+
+        await Assert.ThrowsAsync<JsonException>(
+            () => _processor.ProcessAsync(body));
+    }
+
+    [Fact]
+    public async Task ProcessAsync_WhenRedisGetFails_ShouldThrowException()
+    {
+        _redisService
+            .GetAsync(GetIdempotencyKey(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<string?>(
+                new InvalidOperationException("Redis unavailable.")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _processor.ProcessAsync(SerializeEvent()));
+
+        await _redisService.DidNotReceive().RemoveIfValueMatchesAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProcessAsync_WhenCancellationRequested_ShouldThrowOperationCanceledException()
+    {
+        using var cancellationTokenSource = new CancellationTokenSource();
+        await cancellationTokenSource.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _processor.ProcessAsync(
+                SerializeEvent(),
+                cancellationTokenSource.Token));
+    }
+}
