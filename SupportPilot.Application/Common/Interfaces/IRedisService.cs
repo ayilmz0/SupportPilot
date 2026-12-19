@@ -25,4 +25,15 @@ public interface IRedisService
         string value,
         TimeSpan expiration,
         CancellationToken cancellationToken = default);
+
+    Task<bool> RemoveIfValueMatchesAsync(
+    string key,
+    string expectedValue,
+    CancellationToken cancellationToken = default);
+
+    Task<bool> CompleteIfValueMatchesAsync(
+    string key,
+    string expectedValue,
+    TimeSpan expiration,
+    CancellationToken cancellationToken = default);
 }

@@ -52,6 +52,14 @@ public sealed class CustomWebApplicationFactory
             "Security__CookieSecurePolicy",
             "SameAsRequest");
 
+        SetEnvironmentVariable(
+            "RabbitMq__UserName",
+            "integration-test");
+
+        SetEnvironmentVariable(
+            "RabbitMq__Password",
+            "integration-test-password");
+
         _connection = new SqliteConnection("Data Source=:memory:");
         _connection.Open();
     }

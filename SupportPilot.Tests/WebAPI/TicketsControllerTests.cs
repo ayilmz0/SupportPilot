@@ -16,6 +16,8 @@ using SupportPilot.Core.Entities;
 using SupportPilot.Core.Enums;
 using SupportPilot.WebAPI.Controllers;
 using Xunit;
+using Microsoft.Extensions.Logging;
+using SupportPilot.Application.Events.Tickets;
 
 namespace SupportPilot.Tests.WebAPI;
 
@@ -30,12 +32,16 @@ public class TicketsControllerTests
     private readonly Guid _agentId = Guid.NewGuid();
     private readonly Guid _departmentId = Guid.NewGuid();
     private readonly Guid _ticketId = Guid.NewGuid();
+    private readonly IMessagePublisher _messagePublisher;
+    private readonly ILogger<CreateTicketService> _logger;
 
     public TicketsControllerTests()
     {
         _ticketRepository = Substitute.For<ITicketRepository>();
         _userRepository = Substitute.For<IUserRepository>();
         _departmentRepository = Substitute.For<IDepartmentRepository>();
+        _messagePublisher = Substitute.For<IMessagePublisher>();
+        _logger = Substitute.For<ILogger<CreateTicketService>>();
 
         _controller = CreateController(
             _customerId,
@@ -69,7 +75,10 @@ public class TicketsControllerTests
         var principal = new ClaimsPrincipal(identity);
 
         var controller = new TicketsController(
-            new CreateTicketService(_ticketRepository),
+            new CreateTicketService(
+                _ticketRepository,
+                _messagePublisher,
+                _logger),
             new GetTicketByIdService(_ticketRepository),
             new GetAllTicketsService(_ticketRepository),
             new AssignTicketService(
@@ -317,7 +326,10 @@ public class TicketsControllerTests
     {
         // Arrange
         var controller = new TicketsController(
-            new CreateTicketService(_ticketRepository),
+            new CreateTicketService(
+                _ticketRepository,
+                _messagePublisher,
+                _logger),
             new GetTicketByIdService(_ticketRepository),
             new GetAllTicketsService(_ticketRepository),
             new AssignTicketService(

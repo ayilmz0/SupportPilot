@@ -77,4 +77,70 @@ public sealed class RedisService : IRedisService
             When.NotExists)
             .WaitAsync(cancellationToken);
     }
+
+    public async Task<bool> RemoveIfValueMatchesAsync(
+    string key,
+    string expectedValue,
+    CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        const string script = """
+        if redis.call('GET', KEYS[1]) == ARGV[1] then
+            return redis.call('DEL', KEYS[1])
+        end
+
+        return 0
+        """;
+
+        var result = await _redisConnection.Database
+            .ScriptEvaluateAsync(
+                script,
+                new RedisKey[] { key },
+                new RedisValue[] { expectedValue })
+            .WaitAsync(cancellationToken);
+
+        return (int)result == 1;
+    }
+
+    public async Task<bool> CompleteIfValueMatchesAsync(
+    string key,
+    string expectedValue,
+    TimeSpan expiration,
+    CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        const string script = """
+        if redis.call('GET', KEYS[1]) == ARGV[1] then
+            redis.call('SET', KEYS[1], 'completed', 'EX', ARGV[2])
+            return 1
+        end
+
+        return 0
+        """;
+
+        var expirationSeconds = (long)Math.Ceiling(
+            expiration.TotalSeconds);
+
+        if (expirationSeconds <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(expiration),
+                "Expiration must be greater than zero.");
+        }
+
+        var result = await _redisConnection.Database
+            .ScriptEvaluateAsync(
+                script,
+                new RedisKey[] { key },
+                new RedisValue[]
+                {
+                expectedValue,
+                expirationSeconds
+                })
+            .WaitAsync(cancellationToken);
+
+        return (int)result == 1;
+    }
 }
