@@ -87,11 +87,13 @@ public sealed class AuthCookieTests
 
         var cookies = GetSetCookieHeaders(logoutResponse);
 
-        var accessCookie = Assert.Single(cookies.Where(cookie =>
-            cookie.StartsWith("supportpilot.access_token=")));
+        var accessCookie = Assert.Single(
+            cookies,
+            cookie => cookie.StartsWith("supportpilot.access_token="));
 
-        var refreshCookie = Assert.Single(cookies.Where(cookie =>
-            cookie.StartsWith("supportpilot.refresh_token=")));
+        var refreshCookie = Assert.Single(
+            cookies,
+            cookie => cookie.StartsWith("supportpilot.refresh_token="));
 
         AssertCookieDeleted(accessCookie);
         AssertCookieDeleted(refreshCookie);
