@@ -14,6 +14,7 @@ using SupportPilot.Application.Features.Tickets.GetAllTickets;
 using SupportPilot.Application.Features.Tickets.GetTicketById;
 using SupportPilot.Application.Features.Tickets.UpdateTicket;
 using SupportPilot.Application.Features.Tickets.UpdateTicketStatus;
+using SupportPilot.Application.Features.Users.GetAllActiveAgents;
 
 namespace SupportPilot.Tests.Application;
 
@@ -40,7 +41,8 @@ public sealed class DependencyInjectionTests
             typeof(AssignTicketService),
             typeof(UpdateTicketStatusService),
             typeof(AnalyzeTicketService),
-            typeof(UpdateTicketService)
+            typeof(UpdateTicketService),
+            typeof(GetAllActiveAgentsService)
         };
 
         // Act
