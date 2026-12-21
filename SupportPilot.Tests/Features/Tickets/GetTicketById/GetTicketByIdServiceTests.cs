@@ -71,8 +71,12 @@ public class GetTicketByIdServiceTests
 
         // Assert
         Assert.True(result.IsSuccess);
-        Assert.Equal(ticket.Id, result.Value.Id);
-        Assert.Equal(customerId, result.Value.CustomerId);
+
+        var returnedTicket = result.Value
+            ?? throw new InvalidOperationException("Expected ticket result.");
+
+        Assert.Equal(ticket.Id, returnedTicket.Id);
+        Assert.Equal(customerId, returnedTicket.CustomerId);
     }
 
     [Fact]
@@ -100,8 +104,12 @@ public class GetTicketByIdServiceTests
 
         // Assert
         Assert.True(result.IsSuccess);
-        Assert.Equal(ticket.Id, result.Value.Id);
-        Assert.Equal(agentId, result.Value.AssignedAgentId);
+
+        var returnedTicket = result.Value
+            ?? throw new InvalidOperationException("Expected ticket result.");
+
+        Assert.Equal(ticket.Id, returnedTicket.Id);
+        Assert.Equal(agentId, returnedTicket.AssignedAgentId);
     }
 
     [Fact]
