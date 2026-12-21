@@ -13,6 +13,8 @@ using SupportPilot.WebAPI.Security;
 using SupportPilot.WebAPI.Services;
 using System.IdentityModel.Tokens.Jwt;
 using System.Text;
+using SupportPilot.WebAPI.HealthChecks;
+using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -184,8 +186,24 @@ builder.Services
 
 builder.Services.AddAuthorization();
 
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
+
 builder.Services.AddControllers();
 builder.Services.AddSignalR();
+
+builder.Services
+    .AddHealthChecks()
+    .AddCheck<SqlServerHealthCheck>(
+        "sqlserver",
+        tags: ["ready"])
+    .AddCheck<RedisHealthCheck>(
+        "redis",
+        tags: ["ready"])
+    .AddCheck<RabbitMqHealthCheck>(
+        "rabbitmq",
+        tags: ["ready"]);
+
 builder.Services.AddScoped<IRealtimeNotificationService, RealtimeNotificationService>();
 builder.Services.AddEndpointsApiExplorer();
 
@@ -210,6 +228,8 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
@@ -259,6 +279,30 @@ app.MapControllers();
 
 app.MapHub<NotificationHub>("/hubs/notifications");
 
-app.Run();
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    ResponseWriter = async (context, report) =>
+    {
+        context.Response.ContentType = "application/json";
+
+        var response = new
+        {
+            status = report.Status.ToString(),
+            totalDuration = report.TotalDuration.TotalMilliseconds,
+            checks = report.Entries.Select(entry => new
+            {
+                name = entry.Key,
+                status = entry.Value.Status.ToString(),
+                description = entry.Value.Description,
+                duration = entry.Value.Duration.TotalMilliseconds
+            })
+        };
+
+        await context.Response.WriteAsync(
+            JsonSerializer.Serialize(response));
+    }
+});
+
+app.Run(); ;
 
 public partial class Program { }
