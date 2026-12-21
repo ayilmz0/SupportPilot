@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using SupportPilot.Application.Common.Interfaces;
 using SupportPilot.Core.Entities;
+using SupportPilot.Core.Enums;
 using SupportPilot.Infrastructure.Data;
 
 namespace SupportPilot.Infrastructure.Data.Repositories;
@@ -50,5 +51,18 @@ public sealed class UserRepository : IUserRepository
             .FirstOrDefaultAsync(
                 user => user.Id == id,
                 cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<User>> GetAllActiveAgentsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Users
+            .AsNoTracking()
+            .Where(user =>
+                user.IsActive &&
+                user.Role == UserRole.SupportAgent)
+            .OrderBy(user => user.FirstName)
+            .ThenBy(user => user.LastName)
+            .ToListAsync(cancellationToken);
     }
 }

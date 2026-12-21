@@ -3,11 +3,11 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SupportPilot.Application.Common.Interfaces;
 using SupportPilot.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace SupportPilot.Tests.Integration.Infrastructure;
 
@@ -78,23 +78,25 @@ public sealed class CustomWebApplicationFactory
 
         builder.ConfigureTestServices(services =>
         {
-            // SQL Server yapılandırmasını tamamen kaldır.
             services.RemoveAll<
                 IDbContextOptionsConfiguration<AppDbContext>>();
 
             services.RemoveAll<DbContextOptions<AppDbContext>>();
             services.RemoveAll<AppDbContext>();
 
-            // SQLite test veritabanını kaydet.
             services.AddSingleton(_connection);
 
             services.AddDbContext<AppDbContext>(options =>
                 options.UseSqlite(_connection));
 
-            // Gerçek Redis yerine test Redis servisini kullan.
             services.RemoveAll<IRedisService>();
 
             services.AddSingleton<IRedisService, InMemoryRedisService>();
+
+            // Gerçek RabbitMQ yerine test publisher kullan.
+            services.RemoveAll<IMessagePublisher>();
+
+            services.AddSingleton<IMessagePublisher, FakeMessagePublisher>();
         });
     }
 

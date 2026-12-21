@@ -6,13 +6,14 @@ using SupportPilot.Application.Features.Authentication.Register;
 using SupportPilot.Application.Features.Departments.Deactivate;
 using SupportPilot.Application.Features.Departments.GetAll;
 using SupportPilot.Application.Features.Departments.Update;
+using SupportPilot.Application.Features.Tickets.AnalyzeTicket;
+using SupportPilot.Application.Features.Tickets.AssignTicket;
 using SupportPilot.Application.Features.Tickets.CreateTicket;
 using SupportPilot.Application.Features.Tickets.GetAllTickets;
 using SupportPilot.Application.Features.Tickets.GetTicketById;
-using SupportPilot.Application.Features.Tickets.AssignTicket;
-using SupportPilot.Application.Features.Tickets.UpdateTicketStatus;
-using SupportPilot.Application.Features.Tickets.AnalyzeTicket;
 using SupportPilot.Application.Features.Tickets.UpdateTicket;
+using SupportPilot.Application.Features.Tickets.UpdateTicketStatus;
+using SupportPilot.Application.Features.Users.GetAllActiveAgents;
 
 namespace SupportPilot.Application;
 
@@ -35,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<UpdateTicketStatusService>();
         services.AddScoped<AnalyzeTicketService>();
         services.AddScoped<UpdateTicketService>();
+        services.AddScoped<GetAllActiveAgentsService>();
 
         return services;
     }

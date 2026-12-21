@@ -1,5 +1,4 @@
-﻿
-using SupportPilot.Core.Entities;
+﻿using SupportPilot.Core.Entities;
 
 namespace SupportPilot.Application.Common.Interfaces;
 
@@ -14,10 +13,13 @@ public interface IUserRepository
         CancellationToken cancellationToken = default);
 
     Task<User?> GetByEmailAsync(
-    string email,
-    CancellationToken cancellationToken = default);
+        string email,
+        CancellationToken cancellationToken = default);
 
     Task<User?> GetByIdAsync(
-    Guid id,
-    CancellationToken cancellationToken = default);
+        Guid id,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<User>> GetAllActiveAgentsAsync(
+        CancellationToken cancellationToken = default);
 }

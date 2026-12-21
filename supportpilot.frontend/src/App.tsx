@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import type { SyntheticEvent } from "react";
 
@@ -15,15 +14,17 @@ import {
 
 import type { ProfileResponse } from "./services/authService";
 
-import {
-  notificationService,
-} from "./services/notificationService";
+import { notificationService } from "./services/notificationService";
 
-import type {
-  NotificationMessage,
-} from "./services/notificationService";
+import type { NotificationMessage } from "./services/notificationService";
+
+import TicketList from "./components/tickets/TicketList";
+import TicketDetail from "./components/tickets/TicketDetail";
+import CreateTicketForm from "./components/tickets/CreateTicketForm";
 
 import "./App.css";
+
+type TicketView = "list" | "detail" | "create";
 
 function App() {
   const [email, setEmail] = useState("");
@@ -39,7 +40,9 @@ function App() {
     NotificationMessage[]
   >([]);
 
-  // SignalR ve oturum dinleyicileri.
+  const [ticketView, setTicketView] = useState<TicketView>("list");
+  const [selectedTicketId, setSelectedTicketId] = useState("");
+
   useEffect(() => {
     const unsubscribeNotification =
       notificationService.onNotification((notification) => {
@@ -55,6 +58,9 @@ function App() {
       setError(
         "Your session has expired. Please sign in again."
       );
+
+      setTicketView("list");
+      setSelectedTicketId("");
 
       void notificationService.stop().finally(() => {
         setSignalRConnected(false);
@@ -83,6 +89,9 @@ function App() {
       const profileData = await getMyProfile();
       setProfile(profileData);
 
+      setTicketView("list");
+      setSelectedTicketId("");
+
       await notificationService.start();
       setSignalRConnected(true);
     } catch (err) {
@@ -110,6 +119,9 @@ function App() {
       setEmail("");
       setPassword("");
       setNotifications([]);
+
+      setTicketView("list");
+      setSelectedTicketId("");
     } catch (err) {
       setError(
         err instanceof Error
@@ -177,6 +189,29 @@ function App() {
     }
   }
 
+  function handleSelectTicket(ticketId: string) {
+    setSelectedTicketId(ticketId);
+    setTicketView("detail");
+    setError("");
+  }
+
+  function handleCreateTicket() {
+    setTicketView("create");
+    setError("");
+  }
+
+  function handleTicketCreated(ticketId: string) {
+    setSelectedTicketId(ticketId);
+    setTicketView("detail");
+    setError("");
+  }
+
+  function handleBackToTickets() {
+    setSelectedTicketId("");
+    setTicketView("list");
+    setError("");
+  }
+
   return (
     <main>
       <h1>SupportPilot</h1>
@@ -213,7 +248,7 @@ function App() {
             {loading ? "Signing in..." : "Login"}
           </button>
 
-          {error && <p style={{ color: "red" }}>{error}</p>}
+          {error && <p role="alert" style={{ color: "red" }}>{error}</p>}
         </form>
       ) : (
         <section>
@@ -257,6 +292,36 @@ function App() {
 
           <hr />
 
+          <section>
+            {ticketView === "list" && (
+              <TicketList
+                role={profile.role}
+                onSelectTicket={handleSelectTicket}
+                onCreateTicket={handleCreateTicket}
+              />
+            )}
+
+            {ticketView === "detail" && selectedTicketId && (
+              <TicketDetail
+                key={selectedTicketId}
+                ticketId={selectedTicketId}
+                role={profile.role}
+                onBack={handleBackToTickets}
+              />
+            )}
+
+            {ticketView === "create" && (
+              <CreateTicketForm
+                onCreated={handleTicketCreated}
+                onCancel={handleBackToTickets}
+              />
+            )}
+          </section>
+
+          <hr />
+
+          <h3>Development Tests</h3>
+
           <button
             type="button"
             onClick={handleProfileTest}
@@ -281,7 +346,7 @@ function App() {
             {loading ? "Please wait..." : "Logout"}
           </button>
 
-          {error && <p style={{ color: "red" }}>{error}</p>}
+          {error && <p role="alert" style={{ color: "red" }}>{error}</p>}
         </section>
       )}
     </main>
