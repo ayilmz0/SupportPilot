@@ -90,22 +90,23 @@ function TicketList({
     }));
   }
 
-function getStatusLabel(status: TicketStatus): string {
-  return Object.entries(TicketStatus)
-    .find(([, value]) => value === status)?.[0] ?? "Unknown";
-}
+  function getStatusLabel(status: TicketStatus): string {
+    return Object.entries(TicketStatus)
+      .find(([, value]) => value === status)?.[0] ?? "Unknown";
+  }
 
-function getPriorityLabel(priority: TicketPriority): string {
-  return Object.entries(TicketPriority)
-    .find(([, value]) => value === priority)?.[0] ?? "Unknown";
-}
+  function getPriorityLabel(priority: TicketPriority): string {
+    return Object.entries(TicketPriority)
+      .find(([, value]) => value === priority)?.[0] ?? "Unknown";
+  }
 
-function getCategoryLabel(category: TicketCategory): string {
-  return Object.entries(TicketCategory)
-    .find(([, value]) => value === category)?.[0] ?? "Unknown";
-}
+  function getCategoryLabel(category: TicketCategory): string {
+    return Object.entries(TicketCategory)
+      .find(([, value]) => value === category)?.[0] ?? "Unknown";
+  }
 
   const isCustomer = role === "Customer";
+  const isAdmin = role === "Admin";
 
   return (
     <section>
@@ -140,6 +141,35 @@ function getCategoryLabel(category: TicketCategory): string {
           }}
           placeholder="Search tickets..."
         />
+
+        {isAdmin && (
+          <>
+            <label htmlFor="ticket-human-review">
+              Human Review
+            </label>
+
+            <select
+              id="ticket-human-review"
+              value={
+                filters.requiresHumanReview === undefined
+                  ? ""
+                  : String(filters.requiresHumanReview)
+              }
+              onChange={(event) =>
+                updateFilter(
+                  "requiresHumanReview",
+                  event.target.value === ""
+                    ? undefined
+                    : event.target.value === "true"
+                )
+              }
+            >
+              <option value="">All Tickets</option>
+              <option value="true">Requires Human Review</option>
+              <option value="false">Normal Tickets</option>
+            </select>
+          </>
+        )}
 
         <label htmlFor="ticket-status">Status</label>
 
@@ -235,6 +265,9 @@ function getCategoryLabel(category: TicketCategory): string {
               <th>Status</th>
               <th>Priority</th>
               <th>Category</th>
+
+              {isAdmin && <th>Human Review</th>}
+
               <th>Created At</th>
               <th>Action</th>
             </tr>
@@ -256,6 +289,14 @@ function getCategoryLabel(category: TicketCategory): string {
                 <td>
                   {getCategoryLabel(ticket.category)}
                 </td>
+
+                {isAdmin && (
+                  <td>
+                    {ticket.requiresHumanReview
+                      ? "Requires Review"
+                      : "No"}
+                  </td>
+                )}
 
                 <td>
                   {new Date(

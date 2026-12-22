@@ -22,6 +22,8 @@ public class Ticket
 
     public Guid? DepartmentId { get; private set; }
 
+    public bool RequiresHumanReview { get; private set; }
+
     public DateTime CreatedAtUtc { get; private set; }
 
     public DateTime? UpdatedAtUtc { get; private set; }
@@ -39,16 +41,24 @@ public class Ticket
         string description)
     {
         if (customerId == Guid.Empty)
-            throw new ArgumentException("Customer ID cannot be empty.", nameof(customerId));
+            throw new ArgumentException(
+                "Customer ID cannot be empty.",
+                nameof(customerId));
 
         if (string.IsNullOrWhiteSpace(title))
-            throw new ArgumentException("Title cannot be empty.", nameof(title));
+            throw new ArgumentException(
+                "Title cannot be empty.",
+                nameof(title));
 
         if (title.Length > 200)
-            throw new ArgumentException("Title cannot exceed 200 characters.", nameof(title));
+            throw new ArgumentException(
+                "Title cannot exceed 200 characters.",
+                nameof(title));
 
         if (string.IsNullOrWhiteSpace(description))
-            throw new ArgumentException("Description cannot be empty.", nameof(description));
+            throw new ArgumentException(
+                "Description cannot be empty.",
+                nameof(description));
 
         CustomerId = customerId;
         Title = title.Trim();
@@ -56,7 +66,9 @@ public class Ticket
         CreatedAtUtc = DateTime.UtcNow;
     }
 
-    public void UpdateDetails(string title, string description)
+    public void UpdateDetails(
+        string title,
+        string description)
     {
         if (Status != TicketStatus.Pending)
             throw new InvalidOperationException(
@@ -64,32 +76,55 @@ public class Ticket
 
         if (string.IsNullOrWhiteSpace(title))
             throw new ArgumentException(
-                "Title cannot be empty.", nameof(title));
+                "Title cannot be empty.",
+                nameof(title));
 
         if (title.Trim().Length > 200)
             throw new ArgumentException(
-                "Title cannot exceed 200 characters.", nameof(title));
+                "Title cannot exceed 200 characters.",
+                nameof(title));
 
         if (string.IsNullOrWhiteSpace(description))
             throw new ArgumentException(
-                "Description cannot be empty.", nameof(description));
+                "Description cannot be empty.",
+                nameof(description));
 
         Title = title.Trim();
         Description = description.Trim();
         UpdatedAtUtc = DateTime.UtcNow;
     }
 
-
-    public void AssignTo(Guid agentId, Guid departmentId)
+    public void AssignTo(
+        Guid agentId,
+        Guid departmentId)
     {
         if (agentId == Guid.Empty)
-            throw new ArgumentException("Agent ID cannot be empty.", nameof(agentId));
+            throw new ArgumentException(
+                "Agent ID cannot be empty.",
+                nameof(agentId));
 
         if (departmentId == Guid.Empty)
-            throw new ArgumentException("Department ID cannot be empty.", nameof(departmentId));
+            throw new ArgumentException(
+                "Department ID cannot be empty.",
+                nameof(departmentId));
 
         AssignedAgentId = agentId;
         DepartmentId = departmentId;
+
+        RequiresHumanReview = false;
+
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    public void MarkAsRequiresHumanReview()
+    {
+        RequiresHumanReview = true;
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    public void ClearHumanReview()
+    {
+        RequiresHumanReview = false;
         UpdatedAtUtc = DateTime.UtcNow;
     }
 

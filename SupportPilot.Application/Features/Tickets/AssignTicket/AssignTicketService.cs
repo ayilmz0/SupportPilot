@@ -10,15 +10,18 @@ public sealed class AssignTicketService
     private readonly ITicketRepository _ticketRepository;
     private readonly IUserRepository _userRepository;
     private readonly IDepartmentRepository _departmentRepository;
+    private readonly IAgentDepartmentRepository _agentDepartmentRepository;
 
     public AssignTicketService(
         ITicketRepository ticketRepository,
         IUserRepository userRepository,
-        IDepartmentRepository departmentRepository)
+        IDepartmentRepository departmentRepository,
+        IAgentDepartmentRepository agentDepartmentRepository)
     {
         _ticketRepository = ticketRepository;
         _userRepository = userRepository;
         _departmentRepository = departmentRepository;
+        _agentDepartmentRepository = agentDepartmentRepository;
     }
 
     public async Task<Result> ExecuteAsync(
@@ -63,6 +66,15 @@ public sealed class AssignTicketService
         if (department is null || !department.IsActive)
             return Result.Failure(
                 "Department bulunamadı veya aktif değil.");
+
+        var departmentIds =
+            await _agentDepartmentRepository.GetDepartmentIdsByAgentIdAsync(
+                agentId,
+                cancellationToken);
+
+        if (!departmentIds.Contains(departmentId))
+            return Result.Failure(
+                "Agent seçilen departmana bağlı değil.");
 
         ticket.AssignTo(agentId, departmentId);
 

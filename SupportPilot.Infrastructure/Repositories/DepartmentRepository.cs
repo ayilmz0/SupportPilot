@@ -50,4 +50,13 @@ public sealed class DepartmentRepository : IDepartmentRepository
     {
         await _context.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task AddAsync(
+    Department department,
+    CancellationToken cancellationToken = default)
+    {
+        await _context.Departments.AddAsync(
+            department,
+            cancellationToken);
+    }
 }

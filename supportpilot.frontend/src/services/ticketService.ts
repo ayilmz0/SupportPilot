@@ -56,6 +56,13 @@ function buildQueryString(filters: TicketFilters): string {
     params.set("searchTerm", filters.searchTerm.trim());
   }
 
+  if (filters.requiresHumanReview !== undefined) {
+    params.set(
+      "requiresHumanReview",
+      String(filters.requiresHumanReview)
+    );
+  }
+
   const query = params.toString();
 
   return query ? `?${query}` : "";

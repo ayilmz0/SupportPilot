@@ -12,4 +12,5 @@ public sealed record GetAllTicketsResponse(
     Guid CustomerId,
     Guid? AssignedAgentId,
     Guid? DepartmentId,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    bool RequiresHumanReview);

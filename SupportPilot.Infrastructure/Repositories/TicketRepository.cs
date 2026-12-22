@@ -49,6 +49,7 @@ public sealed class TicketRepository : ITicketRepository
         TicketPriority? priority,
         TicketCategory? category,
         string? searchTerm,
+        bool? requiresHumanReview,
         Guid requesterId,
         UserRole requesterRole)
     {
@@ -74,16 +75,28 @@ public sealed class TicketRepository : ITicketRepository
         }
 
         if (status.HasValue)
+        {
             query = query.Where(ticket =>
                 ticket.Status == status.Value);
+        }
 
         if (priority.HasValue)
+        {
             query = query.Where(ticket =>
                 ticket.Priority == priority.Value);
+        }
 
         if (category.HasValue)
+        {
             query = query.Where(ticket =>
                 ticket.Category == category.Value);
+        }
+
+        if (requiresHumanReview.HasValue)
+        {
+            query = query.Where(ticket =>
+                ticket.RequiresHumanReview == requiresHumanReview.Value);
+        }
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
@@ -95,15 +108,16 @@ public sealed class TicketRepository : ITicketRepository
     }
 
     public async Task<IReadOnlyList<Ticket>> GetAllAsync(
-        int page,
-        int pageSize,
-        TicketStatus? status,
-        TicketPriority? priority,
-        TicketCategory? category,
-        string? searchTerm,
-        Guid requesterId,
-        UserRole requesterRole,
-        CancellationToken cancellationToken = default)
+     int page,
+     int pageSize,
+     TicketStatus? status,
+     TicketPriority? priority,
+     TicketCategory? category,
+     string? searchTerm,
+     Guid requesterId,
+     UserRole requesterRole,
+     CancellationToken cancellationToken = default,
+     bool? requiresHumanReview = null)
     {
         return await ApplyFilters(
                 _context.Tickets,
@@ -111,6 +125,7 @@ public sealed class TicketRepository : ITicketRepository
                 priority,
                 category,
                 searchTerm,
+                requiresHumanReview,
                 requesterId,
                 requesterRole)
             .AsNoTracking()
@@ -122,13 +137,14 @@ public sealed class TicketRepository : ITicketRepository
     }
 
     public Task<int> CountAsync(
-        TicketStatus? status,
-        TicketPriority? priority,
-        TicketCategory? category,
-        string? searchTerm,
-        Guid requesterId,
-        UserRole requesterRole,
-        CancellationToken cancellationToken = default)
+     TicketStatus? status,
+     TicketPriority? priority,
+     TicketCategory? category,
+     string? searchTerm,
+     Guid requesterId,
+     UserRole requesterRole,
+     CancellationToken cancellationToken = default,
+     bool? requiresHumanReview = null)
     {
         return ApplyFilters(
                 _context.Tickets,
@@ -136,6 +152,7 @@ public sealed class TicketRepository : ITicketRepository
                 priority,
                 category,
                 searchTerm,
+                requiresHumanReview,
                 requesterId,
                 requesterRole)
             .CountAsync(cancellationToken);
@@ -155,5 +172,42 @@ public sealed class TicketRepository : ITicketRepository
         CancellationToken cancellationToken = default)
     {
         await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, int>>
+        GetActiveTicketCountsByAgentIdsAsync(
+            IReadOnlyCollection<Guid> agentIds,
+            CancellationToken cancellationToken = default)
+    {
+        if (agentIds.Count == 0)
+        {
+            return new Dictionary<Guid, int>();
+        }
+
+        var activeStatuses = new[]
+        {
+            TicketStatus.Pending,
+            TicketStatus.Analyzing,
+            TicketStatus.Open,
+            TicketStatus.InProgress,
+            TicketStatus.WaitingForCustomer
+        };
+
+        return await _context.Tickets
+            .AsNoTracking()
+            .Where(ticket =>
+                ticket.AssignedAgentId.HasValue &&
+                agentIds.Contains(ticket.AssignedAgentId.Value) &&
+                activeStatuses.Contains(ticket.Status))
+            .GroupBy(ticket => ticket.AssignedAgentId!.Value)
+            .Select(group => new
+            {
+                AgentId = group.Key,
+                TicketCount = group.Count()
+            })
+            .ToDictionaryAsync(
+                item => item.AgentId,
+                item => item.TicketCount,
+                cancellationToken);
     }
 }

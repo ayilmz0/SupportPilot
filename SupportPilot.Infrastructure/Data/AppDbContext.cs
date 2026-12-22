@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using SupportPilot.Core.Entities;
 
+
 namespace SupportPilot.Infrastructure.Data;
 
 public sealed class AppDbContext : DbContext
@@ -27,4 +28,6 @@ public sealed class AppDbContext : DbContext
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public DbSet<RevokedAccessToken> RevokedAccessTokens    => Set<RevokedAccessToken>();
+
+    public DbSet<AgentDepartment> AgentDepartments => Set<AgentDepartment>();
 }
