@@ -34,6 +34,8 @@ public sealed class TicketEventMessageHandler
         BasicDeliverEventArgs eventArgs,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         TicketEventProcessingResult result;
 
         // 1. Process message

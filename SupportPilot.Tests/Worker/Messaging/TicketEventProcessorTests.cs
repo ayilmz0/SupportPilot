@@ -1,9 +1,13 @@
 ﻿using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using SupportPilot.Application.Common.Interfaces;
+using SupportPilot.Application.Common.Interfaces.AI;
 using SupportPilot.Application.Events.Tickets;
+using SupportPilot.Application.Features.AI.Analysis;
+using SupportPilot.Infrastructure.AI;
 using SupportPilot.Worker.Messaging;
 
 namespace SupportPilot.Tests.Worker.Messaging;
@@ -12,6 +16,7 @@ public sealed class TicketEventProcessorTests
 {
     private readonly IRedisService _redisService;
     private readonly ILogger<TicketEventProcessor> _logger;
+    private readonly IAnalyzeAndAssignTicketService _analysisService;
     private readonly TicketEventProcessor _processor;
     private readonly TicketCreatedEvent _ticketEvent;
 
@@ -19,10 +24,26 @@ public sealed class TicketEventProcessorTests
     {
         _redisService = Substitute.For<IRedisService>();
         _logger = Substitute.For<ILogger<TicketEventProcessor>>();
+        _analysisService = Substitute.For<IAnalyzeAndAssignTicketService>();
+
+        _analysisService
+            .ExecuteAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<double>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(
+                new TicketAutoAssignmentOutcome(
+                    TicketAutoAssignmentStatus.Skipped,
+                    "Test: skipped.")));
 
         _processor = new TicketEventProcessor(
             _redisService,
-            _logger);
+            _logger,
+            _analysisService,
+            Options.Create(new OpenRouterSettings
+            {
+                MinimumConfidence = 0.75
+            }));
 
         _ticketEvent = new TicketCreatedEvent(
             Guid.NewGuid(),
@@ -75,6 +96,11 @@ public sealed class TicketEventProcessorTests
             Arg.Any<TimeSpan>(),
             Arg.Any<CancellationToken>());
 
+        await _analysisService.Received(1).ExecuteAsync(
+            _ticketEvent.TicketId,
+            0.75,
+            Arg.Any<CancellationToken>());
+
         await _redisService.Received(1).CompleteIfValueMatchesAsync(
             GetIdempotencyKey(),
             Arg.Is<string>(token =>
@@ -99,6 +125,11 @@ public sealed class TicketEventProcessorTests
         var result = await _processor.ProcessAsync(SerializeEvent());
 
         Assert.Equal(TicketEventProcessingResult.Duplicate, result);
+
+        await _analysisService.DidNotReceive().ExecuteAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<double>(),
+            Arg.Any<CancellationToken>());
 
         await _redisService.DidNotReceive().SetAsync(
             Arg.Any<string>(),
@@ -139,6 +170,11 @@ public sealed class TicketEventProcessorTests
         Assert.Equal(
             TicketEventProcessingResult.AlreadyProcessing,
             result);
+
+        await _analysisService.DidNotReceive().ExecuteAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<double>(),
+            Arg.Any<CancellationToken>());
 
         await _redisService.DidNotReceive().SetAsync(
             Arg.Any<string>(),
@@ -184,6 +220,11 @@ public sealed class TicketEventProcessorTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => _processor.ProcessAsync(SerializeEvent()));
+
+        await _analysisService.Received(1).ExecuteAsync(
+            _ticketEvent.TicketId,
+            0.75,
+            Arg.Any<CancellationToken>());
 
         await _redisService.Received(1).RemoveIfValueMatchesAsync(
             GetIdempotencyKey(),
@@ -259,6 +300,11 @@ public sealed class TicketEventProcessorTests
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => _processor.ProcessAsync(SerializeEvent()));
 
+        await _analysisService.DidNotReceive().ExecuteAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<double>(),
+            Arg.Any<CancellationToken>());
+
         await _redisService.DidNotReceive().RemoveIfValueMatchesAsync(
             Arg.Any<string>(),
             Arg.Any<string>(),
@@ -275,5 +321,43 @@ public sealed class TicketEventProcessorTests
             () => _processor.ProcessAsync(
                 SerializeEvent(),
                 cancellationTokenSource.Token));
+    }
+
+    [Fact]
+    public async Task ProcessAsync_WhenAiAnalysisFails_ShouldRemoveOwnedLockAndThrow()
+    {
+        _redisService
+            .GetAsync(GetIdempotencyKey(), Arg.Any<CancellationToken>())
+            .Returns((string?)null);
+
+        _redisService
+            .SetIfNotExistsAsync(
+                GetIdempotencyKey(),
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        _analysisService
+            .ExecuteAsync(
+                _ticketEvent.TicketId,
+                0.75,
+                Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<TicketAutoAssignmentOutcome>(
+                new InvalidOperationException("AI service unavailable.")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _processor.ProcessAsync(SerializeEvent()));
+
+        await _redisService.DidNotReceive().CompleteIfValueMatchesAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<TimeSpan>(),
+            Arg.Any<CancellationToken>());
+
+        await _redisService.Received(1).RemoveIfValueMatchesAsync(
+            GetIdempotencyKey(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
     }
 }

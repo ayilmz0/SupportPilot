@@ -188,6 +188,7 @@ public class TicketsController : ControllerBase
         [FromQuery] TicketPriority? priority = null,
         [FromQuery] TicketCategory? category = null,
         [FromQuery] string? searchTerm = null,
+        [FromQuery] bool? requiresHumanReview = null,
         CancellationToken cancellationToken = default)
     {
         var userIdValue = User.FindFirstValue(
@@ -215,15 +216,16 @@ public class TicketsController : ControllerBase
         }
 
         var result = await _getAllTicketsService.ExecuteAsync(
-            page,
-            pageSize,
-            status,
-            priority,
-            category,
-            searchTerm,
-            userId,
-            userRole,
-            cancellationToken);
+         page,
+         pageSize,
+         status,
+         priority,
+         category,
+         searchTerm,
+         userId,
+         userRole,
+         cancellationToken,
+         requiresHumanReview);
 
         if (result.IsFailure)
         {

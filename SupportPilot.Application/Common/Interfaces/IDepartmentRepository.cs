@@ -11,6 +11,10 @@ public interface IDepartmentRepository
         Guid id,
         CancellationToken cancellationToken = default);
 
+    Task AddAsync(
+        Department department,
+        CancellationToken cancellationToken = default);
+
     Task UpdateAsync(
         Department department,
         CancellationToken cancellationToken = default);

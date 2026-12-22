@@ -12,6 +12,7 @@ public class AssignTicketServiceTests
     private readonly ITicketRepository _ticketRepository;
     private readonly IUserRepository _userRepository;
     private readonly IDepartmentRepository _departmentRepository;
+    private readonly IAgentDepartmentRepository _agentDepartmentRepository;
     private readonly AssignTicketService _service;
 
     public AssignTicketServiceTests()
@@ -19,11 +20,13 @@ public class AssignTicketServiceTests
         _ticketRepository = Substitute.For<ITicketRepository>();
         _userRepository = Substitute.For<IUserRepository>();
         _departmentRepository = Substitute.For<IDepartmentRepository>();
+        _agentDepartmentRepository = Substitute.For<IAgentDepartmentRepository>();
 
         _service = new AssignTicketService(
             _ticketRepository,
             _userRepository,
-            _departmentRepository);
+            _departmentRepository,
+            _agentDepartmentRepository);
     }
 
     [Fact]
@@ -31,6 +34,7 @@ public class AssignTicketServiceTests
     {
         // Arrange
         var customerId = Guid.NewGuid();
+
         var agent = new User(
             "Support",
             "Agent",
@@ -57,6 +61,12 @@ public class AssignTicketServiceTests
         _departmentRepository
             .GetByIdAsync(department.Id, Arg.Any<CancellationToken>())
             .Returns(department);
+
+        _agentDepartmentRepository
+            .GetDepartmentIdsByAgentIdAsync(
+                agent.Id,
+                Arg.Any<CancellationToken>())
+            .Returns(new List<Guid> { department.Id });
 
         // Act
         var result = await _service.ExecuteAsync(
@@ -375,6 +385,69 @@ public class AssignTicketServiceTests
         Assert.Equal(
             "Department bulunamadı veya aktif değil.",
             result.Error);
+
+        await _ticketRepository
+            .DidNotReceive()
+            .SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_AgentNotAssignedToDepartment_ShouldReturnFailure()
+    {
+        // Arrange
+        var ticket = new Ticket(
+            Guid.NewGuid(),
+            "Login problem",
+            "Cannot log in.");
+
+        var agent = new User(
+            "Support",
+            "Agent",
+            "agent@test.com",
+            UserRole.SupportAgent);
+
+        var department = new Department(
+            "Billing Support",
+            "Billing issues");
+
+        _ticketRepository
+            .GetByIdForUpdateAsync(
+                ticket.Id,
+                Arg.Any<CancellationToken>())
+            .Returns(ticket);
+
+        _userRepository
+            .GetByIdAsync(
+                agent.Id,
+                Arg.Any<CancellationToken>())
+            .Returns(agent);
+
+        _departmentRepository
+            .GetByIdAsync(
+                department.Id,
+                Arg.Any<CancellationToken>())
+            .Returns(department);
+
+        _agentDepartmentRepository
+            .GetDepartmentIdsByAgentIdAsync(
+                agent.Id,
+                Arg.Any<CancellationToken>())
+            .Returns(new List<Guid>());
+
+        // Act
+        var result = await _service.ExecuteAsync(
+            ticket.Id,
+            agent.Id,
+            department.Id);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(
+            "Agent seçilen departmana bağlı değil.",
+            result.Error);
+
+        Assert.Null(ticket.AssignedAgentId);
+        Assert.Null(ticket.DepartmentId);
 
         await _ticketRepository
             .DidNotReceive()

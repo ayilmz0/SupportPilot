@@ -1,6 +1,9 @@
 ﻿using System.Text.Json;
 using SupportPilot.Application.Common.Interfaces;
 using SupportPilot.Application.Events.Tickets;
+using Microsoft.Extensions.Options;
+using SupportPilot.Application.Features.AI.Analysis;
+using SupportPilot.Infrastructure.AI;
 
 namespace SupportPilot.Worker.Messaging;
 
@@ -24,13 +27,19 @@ public sealed class TicketEventProcessor
 
     private readonly IRedisService _redisService;
     private readonly ILogger<TicketEventProcessor> _logger;
+    private readonly IAnalyzeAndAssignTicketService _analyzeAndAssignTicketService;
+    private readonly OpenRouterSettings _openRouterSettings;
 
     public TicketEventProcessor(
-        IRedisService redisService,
-        ILogger<TicketEventProcessor> logger)
+    IRedisService redisService,
+    ILogger<TicketEventProcessor> logger,
+    IAnalyzeAndAssignTicketService analyzeAndAssignTicketService,
+    IOptions<OpenRouterSettings> openRouterOptions)
     {
         _redisService = redisService;
         _logger = logger;
+        _analyzeAndAssignTicketService = analyzeAndAssignTicketService;
+        _openRouterSettings = openRouterOptions.Value;
     }
 
     public async Task<TicketEventProcessingResult> ProcessAsync(
@@ -110,6 +119,42 @@ public sealed class TicketEventProcessor
                 ticketEvent.CustomerId,
                 ticketEvent.Title,
                 ticketEvent.CreatedAtUtc);
+
+            var outcome = await _analyzeAndAssignTicketService.ExecuteAsync(
+    ticketEvent.TicketId,
+    _openRouterSettings.MinimumConfidence,
+    cancellationToken);
+
+            switch (outcome.Status)
+            {
+                case TicketAutoAssignmentStatus.Assigned:
+                    _logger.LogInformation(
+                        "Ticket analyzed and assigned. TicketId: {TicketId}, DepartmentId: {DepartmentId}, AgentId: {AgentId}, Confidence: {Confidence}",
+                        ticketEvent.TicketId,
+                        outcome.DepartmentId,
+                        outcome.AgentId,
+                        outcome.Confidence);
+                    break;
+
+                case TicketAutoAssignmentStatus.NeedsHumanReview:
+                    _logger.LogWarning(
+                        "Ticket requires human review. TicketId: {TicketId}, Reason: {Reason}, Confidence: {Confidence}",
+                        ticketEvent.TicketId,
+                        outcome.Message,
+                        outcome.Confidence);
+                    break;
+
+                case TicketAutoAssignmentStatus.Skipped:
+                    _logger.LogInformation(
+                        "Ticket AI processing skipped. TicketId: {TicketId}, Reason: {Reason}",
+                        ticketEvent.TicketId,
+                        outcome.Message);
+                    break;
+
+                default:
+                    throw new InvalidOperationException(
+                        "Unknown ticket auto-assignment status.");
+            }
 
             var completed =
                 await _redisService.CompleteIfValueMatchesAsync(

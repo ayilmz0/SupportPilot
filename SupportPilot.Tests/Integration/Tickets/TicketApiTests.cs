@@ -217,6 +217,7 @@ public sealed class TicketApiTests
         return client;
     }
 
+
     private async Task<(HttpClient Client, Guid AgentId, Guid DepartmentId)>
         CreateAuthenticatedAgentAsync()
     {
@@ -238,13 +239,21 @@ public sealed class TicketApiTests
             agent.SetPasswordHash(passwordHasher.Hash(Password));
 
             var department = new Department(
-    $"Integration Department {Guid.NewGuid():N}",
-    "Department for integration tests.");
+                $"Integration Department {Guid.NewGuid():N}",
+                "Department for integration tests.");
 
             dbContext.Users.Add(agent);
             dbContext.Departments.Add(department);
 
             await dbContext.SaveChangesAsync();
+
+            // Agent ile departman arasında üyelik oluştur.
+            var agentDepartmentRepository =
+                services.GetRequiredService<IAgentDepartmentRepository>();
+
+            await agentDepartmentRepository.AssignAsync(
+                agent.Id,
+                department.Id);
 
             var agentId = agent.Id;
             var departmentId = department.Id;
@@ -264,6 +273,7 @@ public sealed class TicketApiTests
             return (client, agentId, departmentId);
         }
     }
+
 
     private async Task LoginAndSetCookiesAsync(
         HttpClient client,

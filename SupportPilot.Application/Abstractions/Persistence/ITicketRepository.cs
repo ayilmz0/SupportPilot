@@ -18,15 +18,16 @@ public interface ITicketRepository
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Ticket>> GetAllAsync(
-        int page,
-        int pageSize,
-        TicketStatus? status,
-        TicketPriority? priority,
-        TicketCategory? category,
-        string? searchTerm,
-        Guid requesterId,
-        UserRole requesterRole,
-        CancellationToken cancellationToken = default);
+    int page,
+    int pageSize,
+    TicketStatus? status,
+    TicketPriority? priority,
+    TicketCategory? category,
+    string? searchTerm,
+    Guid requesterId,
+    UserRole requesterRole,
+    CancellationToken cancellationToken = default,
+    bool? requiresHumanReview = null);
 
     Task<int> CountAsync(
         TicketStatus? status,
@@ -35,7 +36,8 @@ public interface ITicketRepository
         string? searchTerm,
         Guid requesterId,
         UserRole requesterRole,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        bool? requiresHumanReview = null);
 
     Task<Ticket?> GetByIdForUpdateAsync(
         Guid id,
@@ -43,4 +45,9 @@ public interface ITicketRepository
 
     Task SaveChangesAsync(
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyDictionary<Guid, int>>
+        GetActiveTicketCountsByAgentIdsAsync(
+            IReadOnlyCollection<Guid> agentIds,
+            CancellationToken cancellationToken = default);
 }

@@ -15,6 +15,10 @@ using SupportPilot.Application.Features.Tickets.GetTicketById;
 using SupportPilot.Application.Features.Tickets.UpdateTicket;
 using SupportPilot.Application.Features.Tickets.UpdateTicketStatus;
 using SupportPilot.Application.Features.Users.GetAllActiveAgents;
+using SupportPilot.Application.Features.Departments.Create;
+using SupportPilot.Application.Features.Users.ManageAgentDepartments;
+using SupportPilot.Application.Features.AI.Assignment;
+using SupportPilot.Application.Features.AI.Analysis;
 
 namespace SupportPilot.Tests.Application;
 
@@ -42,7 +46,13 @@ public sealed class DependencyInjectionTests
             typeof(UpdateTicketStatusService),
             typeof(AnalyzeTicketService),
             typeof(UpdateTicketService),
-            typeof(GetAllActiveAgentsService)
+            typeof(GetAllActiveAgentsService),
+            typeof(CreateDepartmentService),
+            typeof(AssignAgentDepartmentService),
+            typeof(RemoveAgentDepartmentService),
+            typeof(GetAgentDepartmentsService),
+            typeof(SelectAgentForDepartmentService),
+            typeof(IAnalyzeAndAssignTicketService)
         };
 
         // Act
@@ -58,7 +68,17 @@ public sealed class DependencyInjectionTests
 
             Assert.NotNull(descriptor);
             Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
-            Assert.Equal(serviceType, descriptor.ImplementationType);
+
+            if (serviceType == typeof(IAnalyzeAndAssignTicketService))
+            {
+                Assert.Equal(
+                    typeof(AnalyzeAndAssignTicketService),
+                    descriptor.ImplementationType);
+            }
+            else
+            {
+                Assert.Equal(serviceType, descriptor.ImplementationType);
+            }
         }
 
         Assert.Equal(expectedServiceTypes.Length, services.Count);

@@ -9,6 +9,7 @@ using SupportPilot.Application.Features.Departments.GetAll;
 using SupportPilot.Application.Features.Departments.Update;
 using SupportPilot.Core.Entities;
 using SupportPilot.WebAPI.Controllers;
+using SupportPilot.Application.Features.Departments.Create;
 
 namespace SupportPilot.Tests.WebAPI;
 
@@ -277,10 +278,15 @@ public class DepartmentsControllerTests
             departmentRepository,
             redisService);
 
+        var createService = new CreateDepartmentService(
+            departmentRepository,
+            redisService);
+
         var controller = new DepartmentsController(
             getAllService,
             updateService,
-            deactivateService);
+            deactivateService,
+            createService);
 
         controller.ControllerContext = new ControllerContext
         {

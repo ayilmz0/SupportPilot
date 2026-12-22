@@ -28,6 +28,7 @@ public class TicketsControllerTests
     private readonly ITicketRepository _ticketRepository;
     private readonly IUserRepository _userRepository;
     private readonly IDepartmentRepository _departmentRepository;
+    private readonly IAgentDepartmentRepository _agentDepartmentRepository;
     private readonly TicketsController _controller;
 
     private readonly Guid _customerId = Guid.NewGuid();
@@ -44,6 +45,9 @@ public class TicketsControllerTests
         _ticketRepository = Substitute.For<ITicketRepository>();
         _userRepository = Substitute.For<IUserRepository>();
         _departmentRepository = Substitute.For<IDepartmentRepository>();
+        _agentDepartmentRepository =
+            Substitute.For<IAgentDepartmentRepository>();
+
         _messagePublisher = Substitute.For<IMessagePublisher>();
         _logger = Substitute.For<ILogger<CreateTicketService>>();
         _notificationService = Substitute.For<IRealtimeNotificationService>();
@@ -89,7 +93,8 @@ public class TicketsControllerTests
             new AssignTicketService(
                 _ticketRepository,
                 _userRepository,
-                _departmentRepository),
+                _departmentRepository,
+                _agentDepartmentRepository),
             new UpdateTicketStatusService(_ticketRepository),
             new AnalyzeTicketService(_ticketRepository),
             new UpdateTicketService(_ticketRepository),
@@ -331,7 +336,8 @@ public class TicketsControllerTests
             new AssignTicketService(
                 _ticketRepository,
                 _userRepository,
-                _departmentRepository),
+                _departmentRepository,
+                _agentDepartmentRepository),
             new UpdateTicketStatusService(_ticketRepository),
             new AnalyzeTicketService(_ticketRepository),
             new UpdateTicketService(_ticketRepository),
@@ -497,6 +503,12 @@ public class TicketsControllerTests
                 Arg.Any<CancellationToken>())
             .Returns(department);
 
+        _agentDepartmentRepository
+            .GetDepartmentIdsByAgentIdAsync(
+                _agentId,
+                Arg.Any<CancellationToken>())
+            .Returns(new List<Guid> { _departmentId });
+
         _ticketRepository
             .SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
@@ -567,11 +579,9 @@ public class TicketsControllerTests
         Assert.IsType<UnauthorizedObjectResult>(result);
     }
 
-
     [Fact]
     public async Task UpdateStatus_WhenTransitionIsUnsupported_ReturnsBadRequest()
     {
-        // Arrange
         var controller = CreateController(
             _agentId,
             UserRole.SupportAgent);
@@ -579,14 +589,12 @@ public class TicketsControllerTests
         var ticket = CreateTicket();
         ticket.AssignTo(_agentId, _departmentId);
 
-        // GetTicketByIdService uses GetByIdAsync.
         _ticketRepository
             .GetByIdAsync(
                 _ticketId,
                 Arg.Any<CancellationToken>())
             .Returns(ticket);
 
-        // UpdateTicketStatusService uses GetByIdForUpdateAsync.
         _ticketRepository
             .GetByIdForUpdateAsync(
                 _ticketId,
@@ -596,20 +604,16 @@ public class TicketsControllerTests
         var request = new UpdateTicketStatusRequest(
             TicketStatus.Pending);
 
-        // Act
         var result = await controller.UpdateStatus(
             _ticketId,
             request,
             CancellationToken.None);
 
-        // Assert
         Assert.IsType<BadRequestObjectResult>(result);
 
-        // Unsupported transition must not persist changes.
         await _ticketRepository.DidNotReceive()
             .SaveChangesAsync(Arg.Any<CancellationToken>());
 
-        // Failed status update must not send a notification.
         await _notificationService.DidNotReceive()
             .SendToUserAsync(
                 Arg.Any<string>(),
@@ -617,7 +621,6 @@ public class TicketsControllerTests
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>());
     }
-
 
     [Fact]
     public async Task UpdateStatus_WhenTicketIsAnalyzed_ReturnsOk()

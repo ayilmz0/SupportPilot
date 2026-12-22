@@ -9,6 +9,8 @@ using SupportPilot.Application.Common.Interfaces;
 using SupportPilot.Application.Events.Tickets;
 using SupportPilot.Worker.Messaging;
 using Xunit;
+using SupportPilot.Infrastructure.AI;
+using SupportPilot.Application.Features.AI.Analysis;
 
 namespace SupportPilot.Tests.Worker.Messaging;
 
@@ -25,6 +27,7 @@ public sealed class TicketEventMessageHandlerTests
     private readonly IChannel _channel;
     private readonly TicketEventMessageHandler _handler;
     private readonly ServiceProvider _serviceProvider;
+    private readonly IAnalyzeAndAssignTicketService _analyzeAndAssignTicketService;
 
     public TicketEventMessageHandlerTests()
     {
@@ -33,11 +36,34 @@ public sealed class TicketEventMessageHandlerTests
             Substitute.For<ITicketEventMessageAcknowledger>();
         _channel = Substitute.For<IChannel>();
 
+        _analyzeAndAssignTicketService =
+            Substitute.For<IAnalyzeAndAssignTicketService>();
+
+        _analyzeAndAssignTicketService.ExecuteAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<double>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(
+                new TicketAutoAssignmentOutcome(
+                    TicketAutoAssignmentStatus.Skipped,
+                    "Test AI processing skipped.")));
+
         var services = new ServiceCollection();
 
         services.AddLogging();
 
         services.AddSingleton(_redisService);
+        services.AddSingleton(_analyzeAndAssignTicketService);
+
+        services.Configure<OpenRouterSettings>(options =>
+        {
+            options.ApiKey = "test-api-key";
+            options.Model = "test-model";
+            options.BaseUrl = "https://openrouter.ai/api/v1/";
+            options.MinimumConfidence = 0.75;
+            options.TimeoutSeconds = 60;
+        });
+
         services.AddScoped<TicketEventProcessor>();
 
         _serviceProvider = services.BuildServiceProvider();

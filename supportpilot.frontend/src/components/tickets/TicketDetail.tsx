@@ -288,7 +288,17 @@ function getCategoryLabel(category: TicketCategoryType): string {
         <p><strong>Status:</strong> {getStatusLabel(ticket.status)}</p>
         <p><strong>Priority:</strong> {getPriorityLabel(ticket.priority)}</p>
         <p><strong>Category:</strong> {getCategoryLabel(ticket.category)}</p>
-        <p><strong>Customer ID:</strong> {ticket.customerId}</p>
+
+        {isAdmin && (
+  <p>
+    <strong>Human Review:</strong>{" "}
+    {ticket.requiresHumanReview
+      ? "Requires Review"
+      : "Not Required"}
+  </p>
+)}
+
+<p><strong>Customer ID:</strong> {ticket.customerId}</p><p><strong>Customer ID:</strong> {ticket.customerId}</p>
 
         <p>
           <strong>Assigned Agent ID:</strong>{" "}

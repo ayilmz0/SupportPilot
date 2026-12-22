@@ -1,4 +1,3 @@
-
 export const TicketStatus = {
   Pending: 1,
   Analyzing: 2,
@@ -43,6 +42,7 @@ export interface Ticket {
   assignedAgentId: string | null;
   departmentId: string | null;
   createdAtUtc: string;
+  requiresHumanReview?: boolean;
 }
 
 export interface TicketDetail extends Ticket {
@@ -92,6 +92,7 @@ export interface TicketFilters {
   priority?: TicketPriority;
   category?: TicketCategory;
   searchTerm?: string;
+  requiresHumanReview?: boolean;
 }
 
 export interface Agent {

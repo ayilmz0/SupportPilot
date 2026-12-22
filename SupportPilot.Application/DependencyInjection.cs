@@ -14,6 +14,10 @@ using SupportPilot.Application.Features.Tickets.GetTicketById;
 using SupportPilot.Application.Features.Tickets.UpdateTicket;
 using SupportPilot.Application.Features.Tickets.UpdateTicketStatus;
 using SupportPilot.Application.Features.Users.GetAllActiveAgents;
+using SupportPilot.Application.Features.Users.ManageAgentDepartments;
+using SupportPilot.Application.Features.Departments.Create;
+using SupportPilot.Application.Features.AI.Assignment;
+using SupportPilot.Application.Features.AI.Analysis;
 
 namespace SupportPilot.Application;
 
@@ -37,6 +41,12 @@ public static class DependencyInjection
         services.AddScoped<AnalyzeTicketService>();
         services.AddScoped<UpdateTicketService>();
         services.AddScoped<GetAllActiveAgentsService>();
+        services.AddScoped<AssignAgentDepartmentService>();
+        services.AddScoped<RemoveAgentDepartmentService>();
+        services.AddScoped<GetAgentDepartmentsService>();
+        services.AddScoped<CreateDepartmentService>();
+        services.AddScoped<SelectAgentForDepartmentService>();
+        services.AddScoped<IAnalyzeAndAssignTicketService, AnalyzeAndAssignTicketService>();
 
         return services;
     }
