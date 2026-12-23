@@ -24,13 +24,13 @@ public sealed class TicketAssignedNotificationConsumer : BackgroundService
     private readonly RabbitMqConnection _connection;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<TicketAssignedNotificationConsumer> _logger;
-    private readonly TicketAssignedNotificationFailureHandler _failureHandler;
+    private readonly ITicketAssignedNotificationFailureHandler _failureHandler;
 
     public TicketAssignedNotificationConsumer(
         RabbitMqConnection connection,
         IServiceScopeFactory scopeFactory,
         ILogger<TicketAssignedNotificationConsumer> logger,
-        TicketAssignedNotificationFailureHandler failureHandler)
+        ITicketAssignedNotificationFailureHandler failureHandler)
     {
         _connection = connection;
         _scopeFactory = scopeFactory;

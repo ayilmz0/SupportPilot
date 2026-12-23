@@ -40,13 +40,10 @@ public sealed class GetTicketByIdService
         var hasAccess = requesterRole switch
         {
             UserRole.Admin => true,
-
             UserRole.SupportAgent =>
                 ticket.AssignedAgentId == requesterId,
-
             UserRole.Customer =>
                 ticket.CustomerId == requesterId,
-
             _ => false
         };
 
@@ -68,7 +65,8 @@ public sealed class GetTicketByIdService
             ticket.DepartmentId,
             ticket.CreatedAtUtc,
             ticket.UpdatedAtUtc,
-            ticket.ResolvedAtUtc);
+            ticket.ResolvedAtUtc,
+            ticket.RequiresHumanReview);
 
         return Result<GetTicketByIdResponse>.Success(response);
     }

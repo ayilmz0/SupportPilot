@@ -206,7 +206,7 @@ builder.Services
 
 builder.Services.AddScoped<IRealtimeNotificationService, RealtimeNotificationService>();
 builder.Services.AddScoped<TicketAssignedNotificationHandler>();
-builder.Services.AddScoped<TicketAssignedNotificationFailureHandler>();
+builder.Services.AddSingleton<ITicketAssignedNotificationFailureHandler, TicketAssignedNotificationFailureHandler>();
 builder.Services.AddHostedService<TicketAssignedNotificationConsumer>();
 builder.Services.AddEndpointsApiExplorer();
 

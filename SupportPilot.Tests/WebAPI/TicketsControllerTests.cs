@@ -94,7 +94,8 @@ public class TicketsControllerTests
                 _ticketRepository,
                 _userRepository,
                 _departmentRepository,
-                _agentDepartmentRepository),
+                _agentDepartmentRepository,
+                _messagePublisher),
             new UpdateTicketStatusService(_ticketRepository),
             new AnalyzeTicketService(_ticketRepository),
             new UpdateTicketService(_ticketRepository),
@@ -337,7 +338,8 @@ public class TicketsControllerTests
                 _ticketRepository,
                 _userRepository,
                 _departmentRepository,
-                _agentDepartmentRepository),
+                _agentDepartmentRepository,
+                _messagePublisher),
             new UpdateTicketStatusService(_ticketRepository),
             new AnalyzeTicketService(_ticketRepository),
             new UpdateTicketService(_ticketRepository),
@@ -533,6 +535,16 @@ public class TicketsControllerTests
 
         await _ticketRepository.Received(1)
             .SaveChangesAsync(Arg.Any<CancellationToken>());
+
+        await _messagePublisher.Received(1)
+            .PublishAsync(
+                Arg.Is<TicketAssignedEvent>(e =>
+                    e.TicketId == ticket.Id &&
+                    e.AgentId == _agentId &&
+                    e.DepartmentId == _departmentId &&
+                    e.TicketTitle == ticket.Title),
+                "ticket.assigned",
+                Arg.Any<CancellationToken>());
 
         await _notificationService.Received(1)
             .SendToUserAsync(

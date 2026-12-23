@@ -15,4 +15,5 @@ public sealed record GetTicketByIdResponse(
     Guid? DepartmentId,
     DateTime CreatedAtUtc,
     DateTime? UpdatedAtUtc,
-    DateTime? ResolvedAtUtc);
+    DateTime? ResolvedAtUtc,
+    bool RequiresHumanReview);

@@ -37,6 +37,7 @@ function App() {
   const [signalRConnected, setSignalRConnected] = useState(false);
 
   const [notifications, setNotifications] = useState<NotificationMessage[]>([]);
+  const [ticketRefreshVersion, setTicketRefreshVersion] = useState(0);
 
   const [ticketView, setTicketView] = useState<TicketView>("list");
   const [selectedTicketId, setSelectedTicketId] = useState("");
@@ -55,10 +56,18 @@ function App() {
 
     const unsubscribeNotification =
       notificationService.onNotification((notification) => {
+        console.log("SIGNALR NOTIFICATION RECEIVED:", notification);
+
         setNotifications((previous) => [
-          notification,
+          {
+            ...notification,
+            createdAtUtc:
+              notification.createdAtUtc ?? new Date().toISOString(),
+          },
           ...previous,
         ]);
+
+        setTicketRefreshVersion((version) => version + 1);
       });
 
     const unsubscribeSession = onSessionExpired(() => {
@@ -79,10 +88,18 @@ function App() {
     async function restoreSession() {
       try {
         const profileData = await getMyProfile();
+
         if (cancelled) return;
 
         setProfile(profileData);
+
         await notificationService.start();
+
+        console.log(
+          "SIGNALR CONNECTION STARTED:",
+          notificationService.state
+        );
+
         if (!cancelled) {
           setSignalRConnected(true);
         }
@@ -150,6 +167,7 @@ function App() {
       setEmail("");
       setPassword("");
       setNotifications([]);
+      setTicketRefreshVersion(0);
 
       setTicketView("list");
       setSelectedTicketId("");
@@ -417,6 +435,7 @@ function App() {
                     role={profile.role}
                     onSelectTicket={handleSelectTicket}
                     onCreateTicket={handleCreateTicket}
+                    refreshVersion={ticketRefreshVersion}
                   />
                 )}
 
@@ -498,3 +517,4 @@ function App() {
 }
 
 export default App;
+

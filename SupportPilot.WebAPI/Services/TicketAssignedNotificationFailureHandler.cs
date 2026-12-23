@@ -3,7 +3,7 @@ using RabbitMQ.Client.Events;
 
 namespace SupportPilot.WebAPI.Services;
 
-public sealed class TicketAssignedNotificationFailureHandler
+public sealed class TicketAssignedNotificationFailureHandler : ITicketAssignedNotificationFailureHandler
 {
     private const int MaxRetries = 3;
 

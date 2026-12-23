@@ -1,6 +1,7 @@
 ﻿using SupportPilot.Application.Abstractions.Persistence;
 using SupportPilot.Application.Common.Interfaces;
 using SupportPilot.Application.Common.Results;
+using SupportPilot.Application.Events.Tickets;
 using SupportPilot.Core.Enums;
 
 namespace SupportPilot.Application.Features.Tickets.AssignTicket;
@@ -11,17 +12,20 @@ public sealed class AssignTicketService
     private readonly IUserRepository _userRepository;
     private readonly IDepartmentRepository _departmentRepository;
     private readonly IAgentDepartmentRepository _agentDepartmentRepository;
+    private readonly IMessagePublisher _messagePublisher;
 
     public AssignTicketService(
         ITicketRepository ticketRepository,
         IUserRepository userRepository,
         IDepartmentRepository departmentRepository,
-        IAgentDepartmentRepository agentDepartmentRepository)
+        IAgentDepartmentRepository agentDepartmentRepository,
+        IMessagePublisher messagePublisher)
     {
         _ticketRepository = ticketRepository;
         _userRepository = userRepository;
         _departmentRepository = departmentRepository;
         _agentDepartmentRepository = agentDepartmentRepository;
+        _messagePublisher = messagePublisher;
     }
 
     public async Task<Result> ExecuteAsync(
@@ -79,6 +83,18 @@ public sealed class AssignTicketService
         ticket.AssignTo(agentId, departmentId);
 
         await _ticketRepository.SaveChangesAsync(cancellationToken);
+
+        var assignedEvent = new TicketAssignedEvent(
+            ticket.Id,
+            agentId,
+            departmentId,
+            ticket.Title,
+            DateTime.UtcNow);
+
+        await _messagePublisher.PublishAsync(
+            assignedEvent,
+            "ticket.assigned",
+            cancellationToken);
 
         return Result.Success();
     }

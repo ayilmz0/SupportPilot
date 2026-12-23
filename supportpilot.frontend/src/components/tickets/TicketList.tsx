@@ -18,12 +18,14 @@ interface TicketListProps {
   role: string;
   onSelectTicket: (ticketId: string) => void;
   onCreateTicket: () => void;
+  refreshVersion: number;
 }
 
 function TicketList({
   role,
   onSelectTicket,
   onCreateTicket,
+  refreshVersion,
 }: TicketListProps) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [pagination, setPagination] =
@@ -76,18 +78,18 @@ function TicketList({
     return () => {
       cancelled = true;
     };
-  }, [filters, searchTerm, requestVersion]);
+  }, [filters, searchTerm, requestVersion, refreshVersion]);
 
   function updateFilter<K extends keyof TicketFilters>(
-  key: K,
-  value: TicketFilters[K]
-) {
-  setFilters((previous) => ({
-    ...previous,
-    page: 1,
-    [key]: value,
-  }));
-}
+    key: K,
+    value: TicketFilters[K]
+  ) {
+    setFilters((previous) => ({
+      ...previous,
+      page: 1,
+      [key]: value,
+    }));
+  }
 
   function getStatusLabel(status: TicketStatus): string {
     return Object.entries(TicketStatus)
