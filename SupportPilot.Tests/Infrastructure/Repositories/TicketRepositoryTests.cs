@@ -46,7 +46,10 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
         if (category != TicketCategory.General ||
             priority != TicketPriority.Medium)
         {
-            ticket.ApplyAnalysis(category, priority);
+            ticket.ApplyAnalysis(
+                category,
+                priority,
+                Guid.NewGuid());
         }
 
         await _context.Tickets.AddAsync(ticket);
@@ -238,7 +241,8 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
 
         openTicket.ApplyAnalysis(
             TicketCategory.Technical,
-            TicketPriority.High);
+            TicketPriority.High,
+            Guid.NewGuid());
 
         await _context.Tickets.AddAsync(openTicket);
         await _context.SaveChangesAsync();
@@ -263,7 +267,8 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
 
         highTicket.ApplyAnalysis(
             TicketCategory.Technical,
-            TicketPriority.High);
+            TicketPriority.High,
+            Guid.NewGuid());
 
         await _context.Tickets.AddAsync(highTicket);
 
@@ -290,7 +295,8 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
 
         technicalTicket.ApplyAnalysis(
             TicketCategory.Technical,
-            TicketPriority.Medium);
+            TicketPriority.Medium,
+            Guid.NewGuid());
 
         await _context.Tickets.AddAsync(technicalTicket);
 
@@ -426,7 +432,8 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
 
         matchingTicket.ApplyAnalysis(
             TicketCategory.Technical,
-            TicketPriority.High);
+            TicketPriority.High,
+            Guid.NewGuid());
 
         await _context.Tickets.AddAsync(matchingTicket);
 
@@ -435,7 +442,8 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
 
         otherTicket.ApplyAnalysis(
             TicketCategory.Billing,
-            TicketPriority.Low);
+            TicketPriority.Low,
+            Guid.NewGuid());
 
         await _context.Tickets.AddAsync(otherTicket);
         await _context.SaveChangesAsync();
@@ -471,7 +479,6 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
         Assert.Null(result);
     }
 
-
     [Fact]
     public async Task CountAsync_SupportAgentRole_ShouldCountOnlyAssignedTickets()
     {
@@ -504,7 +511,6 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
         Assert.Equal(1, result);
     }
 
-
     [Fact]
     public async Task GetByIdAsync_ShouldReturnUntrackedTicket()
     {
@@ -523,7 +529,6 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
             EntityState.Detached,
             entry.State);
     }
-
 
     [Fact]
     public async Task GetAllAsync_LastPage_ShouldReturnRemainingTickets()
@@ -581,13 +586,11 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
                 EntityState.Detached,
                 _context.Entry(ticket).State);
         }
-
-
     }
+
     [Fact]
     public async Task AddAsync_CancelledToken_ShouldThrowOperationCanceledException()
     {
-        // Arrange
         var ticket = new Ticket(
             Guid.NewGuid(),
             "Cancelled ticket",
@@ -596,7 +599,6 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
         using var cancellationTokenSource = new CancellationTokenSource();
         await cancellationTokenSource.CancelAsync();
 
-        // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => _repository.AddAsync(
                 ticket,
@@ -612,11 +614,9 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task CustomerExistsAsync_CancelledToken_ShouldThrowOperationCanceledException()
     {
-        // Arrange
         using var cancellationTokenSource = new CancellationTokenSource();
         await cancellationTokenSource.CancelAsync();
 
-        // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => _repository.CustomerExistsAsync(
                 Guid.NewGuid(),
@@ -626,11 +626,9 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task GetByIdAsync_CancelledToken_ShouldThrowOperationCanceledException()
     {
-        // Arrange
         using var cancellationTokenSource = new CancellationTokenSource();
         await cancellationTokenSource.CancelAsync();
 
-        // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => _repository.GetByIdAsync(
                 Guid.NewGuid(),
@@ -640,11 +638,9 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task GetByIdForUpdateAsync_CancelledToken_ShouldThrowOperationCanceledException()
     {
-        // Arrange
         using var cancellationTokenSource = new CancellationTokenSource();
         await cancellationTokenSource.CancelAsync();
 
-        // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => _repository.GetByIdForUpdateAsync(
                 Guid.NewGuid(),
@@ -654,11 +650,9 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task GetAllAsync_CancelledToken_ShouldThrowOperationCanceledException()
     {
-        // Arrange
         using var cancellationTokenSource = new CancellationTokenSource();
         await cancellationTokenSource.CancelAsync();
 
-        // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => _repository.GetAllAsync(
                 1,
@@ -675,11 +669,9 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task CountAsync_CancelledToken_ShouldThrowOperationCanceledException()
     {
-        // Arrange
         using var cancellationTokenSource = new CancellationTokenSource();
         await cancellationTokenSource.CancelAsync();
 
-        // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => _repository.CountAsync(
                 null,
@@ -694,7 +686,6 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task SaveChangesAsync_CancelledToken_ShouldThrowOperationCanceledException()
     {
-        // Arrange
         var ticket = await CreateTicketAsync(
             Guid.NewGuid(),
             "Original title");
@@ -706,7 +697,6 @@ public sealed class TicketRepositoryTests : IAsyncLifetime
         using var cancellationTokenSource = new CancellationTokenSource();
         await cancellationTokenSource.CancelAsync();
 
-        // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => _repository.SaveChangesAsync(
                 cancellationTokenSource.Token));

@@ -11,15 +11,33 @@ public sealed class NotificationHub : Hub
     {
         var userId = Context.UserIdentifier;
 
+        var nameIdentifier = Context.User?
+            .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        var subject = Context.User?
+            .FindFirst("sub")?.Value;
+
+        var role = Context.User?
+            .FindFirst(ClaimTypes.Role)?.Value;
+
+        Console.WriteLine(
+            $"SignalR UserIdentifier: {userId}");
+
+        Console.WriteLine(
+            $"SignalR NameIdentifier: {nameIdentifier}");
+
+        Console.WriteLine(
+            $"SignalR Subject: {subject}");
+
+        Console.WriteLine(
+            $"SignalR Role: {role}");
+
         if (!string.IsNullOrWhiteSpace(userId))
         {
             await Groups.AddToGroupAsync(
                 Context.ConnectionId,
                 $"user:{userId}");
         }
-
-        var role = Context.User?.FindFirst(
-            ClaimTypes.Role)?.Value;
 
         if (!string.IsNullOrWhiteSpace(role))
         {

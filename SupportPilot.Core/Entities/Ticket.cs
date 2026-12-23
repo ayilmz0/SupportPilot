@@ -129,11 +129,18 @@ public class Ticket
     }
 
     public void ApplyAnalysis(
-        TicketCategory category,
-        TicketPriority priority)
+    TicketCategory category,
+    TicketPriority priority,
+    Guid departmentId)
     {
+        if (departmentId == Guid.Empty)
+            throw new ArgumentException(
+                "Department ID cannot be empty.",
+                nameof(departmentId));
+
         Category = category;
         Priority = priority;
+        DepartmentId = departmentId;
 
         if (Status == TicketStatus.Pending ||
             Status == TicketStatus.Analyzing)

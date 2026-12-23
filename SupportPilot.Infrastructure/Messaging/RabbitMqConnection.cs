@@ -1,36 +1,24 @@
-﻿
-using Microsoft.Extensions.Options;
-using RabbitMQ.Client;
+﻿using RabbitMQ.Client;
 
 namespace SupportPilot.Infrastructure.Messaging;
 
 public sealed class RabbitMqConnection : IAsyncDisposable
 {
-    private readonly ConnectionFactory _factory;
+    private readonly IRabbitMqConnectionFactory _connectionFactory;
     private readonly SemaphoreSlim _semaphore = new(1, 1);
 
     private IConnection? _connection;
     private bool _disposed;
 
-    public RabbitMqConnection(IOptions<RabbitMqSettings> options)
+    public RabbitMqConnection(
+        IRabbitMqConnectionFactory connectionFactory)
     {
-        var settings = options.Value;
-
-        _factory = new ConnectionFactory
-        {
-            HostName = settings.Host,
-            Port = settings.Port,
-            VirtualHost = settings.VirtualHost,
-            UserName = settings.UserName,
-            Password = settings.Password,
-            AutomaticRecoveryEnabled = true,
-            NetworkRecoveryInterval = TimeSpan.FromSeconds(10)
-        };
+        _connectionFactory = connectionFactory;
     }
 
     public async Task<IChannel> CreateChannelAsync(
-    CreateChannelOptions? options = null,
-    CancellationToken cancellationToken = default)
+        CreateChannelOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
         await _semaphore.WaitAsync(cancellationToken);
 
@@ -40,8 +28,9 @@ public sealed class RabbitMqConnection : IAsyncDisposable
 
             if (_connection is null)
             {
-                _connection = await _factory.CreateConnectionAsync(
-                    cancellationToken);
+                _connection =
+                    await _connectionFactory.CreateConnectionAsync(
+                        cancellationToken);
             }
 
             return await _connection.CreateChannelAsync(

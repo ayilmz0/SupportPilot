@@ -247,7 +247,8 @@ public class UpdateTicketServiceTests
 
         ticket.ApplyAnalysis(
             TicketCategory.Technical,
-            TicketPriority.High);
+            TicketPriority.High,
+            Guid.NewGuid());
 
         var request = new UpdateTicketRequest(
             "New title",

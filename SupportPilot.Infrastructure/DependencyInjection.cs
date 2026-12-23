@@ -73,6 +73,16 @@ public static class DependencyInjection
                 "RabbitMQ Password is required.")
             .ValidateOnStart();
 
+        services.AddSingleton<IRabbitMqConnectionFactory>(serviceProvider =>
+        {
+            var settings = serviceProvider
+                .GetRequiredService<
+                    Microsoft.Extensions.Options.IOptions<RabbitMqSettings>>()
+                .Value;
+
+            return new RabbitMqConnectionFactory(settings);
+        });
+
         services.AddSingleton<RabbitMqConnection>();
         services.AddSingleton<IMessagePublisher, RabbitMqMessagePublisher>();
 

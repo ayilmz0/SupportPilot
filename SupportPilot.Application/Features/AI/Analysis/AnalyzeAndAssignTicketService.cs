@@ -110,8 +110,9 @@ public sealed class AnalyzeAndAssignTicketService
         }
 
         ticket.ApplyAnalysis(
-            analysis.Category,
-            analysis.Priority);
+                analysis.Category,
+                analysis.Priority,
+                analysis.DepartmentId);
 
         var agentResult = await _agentSelector.ExecuteAsync(
             analysis.DepartmentId,

@@ -22,16 +22,18 @@ public class UpdateTicketStatusServiceTests
     {
         // Arrange
         var agentId = Guid.NewGuid();
+        var departmentId = Guid.NewGuid();
 
         var ticket = new Ticket(
             Guid.NewGuid(),
             "Login problem",
             "Cannot log in.");
 
-        ticket.AssignTo(agentId, Guid.NewGuid());
+        ticket.AssignTo(agentId, departmentId);
         ticket.ApplyAnalysis(
             TicketCategory.Technical,
-            TicketPriority.High);
+            TicketPriority.High,
+            departmentId);
 
         _ticketRepository
             .GetByIdForUpdateAsync(ticket.Id, Arg.Any<CancellationToken>())
@@ -57,16 +59,19 @@ public class UpdateTicketStatusServiceTests
     {
         // Arrange
         var agentId = Guid.NewGuid();
+        var departmentId = Guid.NewGuid();
 
         var ticket = new Ticket(
             Guid.NewGuid(),
             "Login problem",
             "Cannot log in.");
 
-        ticket.AssignTo(agentId, Guid.NewGuid());
+        ticket.AssignTo(agentId, departmentId);
         ticket.ApplyAnalysis(
             TicketCategory.Technical,
-            TicketPriority.High);
+            TicketPriority.High,
+            departmentId);
+
         ticket.StartProgress();
 
         _ticketRepository
@@ -245,16 +250,18 @@ public class UpdateTicketStatusServiceTests
     {
         // Arrange
         var agentId = Guid.NewGuid();
+        var departmentId = Guid.NewGuid();
 
         var ticket = new Ticket(
             Guid.NewGuid(),
             "Login problem",
             "Cannot log in.");
 
-        ticket.AssignTo(agentId, Guid.NewGuid());
+        ticket.AssignTo(agentId, departmentId);
         ticket.ApplyAnalysis(
             TicketCategory.Technical,
-            TicketPriority.High);
+            TicketPriority.High,
+            departmentId);
 
         _ticketRepository
             .GetByIdForUpdateAsync(ticket.Id, Arg.Any<CancellationToken>())

@@ -6,8 +6,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using SupportPilot.Application.Common.Interfaces;
 using SupportPilot.Infrastructure.Data;
+using SupportPilot.WebAPI.Services;
 
 namespace SupportPilot.Tests.Integration.Infrastructure;
 
@@ -78,6 +80,20 @@ public sealed class CustomWebApplicationFactory
 
         builder.ConfigureTestServices(services =>
         {
+            // Integration testlerinde gerçek RabbitMQ consumer çalışmasın.
+            // Yalnızca TicketAssignedNotificationConsumer kaldırılır.
+            var hostedServiceDescriptor = services.FirstOrDefault(
+                descriptor =>
+                    descriptor.ServiceType == typeof(IHostedService) &&
+                    descriptor.ImplementationType ==
+                        typeof(TicketAssignedNotificationConsumer));
+
+            if (hostedServiceDescriptor is not null)
+            {
+                services.Remove(hostedServiceDescriptor);
+            }
+
+            // SQLite test veritabanı
             services.RemoveAll<
                 IDbContextOptionsConfiguration<AppDbContext>>();
 
@@ -89,11 +105,12 @@ public sealed class CustomWebApplicationFactory
             services.AddDbContext<AppDbContext>(options =>
                 options.UseSqlite(_connection));
 
+            // Gerçek Redis yerine InMemoryRedisService
             services.RemoveAll<IRedisService>();
 
             services.AddSingleton<IRedisService, InMemoryRedisService>();
 
-            // Gerçek RabbitMQ yerine test publisher kullan.
+            // Gerçek RabbitMQ publisher yerine FakeMessagePublisher
             services.RemoveAll<IMessagePublisher>();
 
             services.AddSingleton<IMessagePublisher, FakeMessagePublisher>();

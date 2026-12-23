@@ -43,8 +43,10 @@ public sealed class AnalyzeTicketService
             return Result.Failure("Ticket not found.");
 
         if (ticket.AssignedAgentId != agentId)
+        {
             return Result.Failure(
                 "You can only analyze tickets assigned to you.");
+        }
 
         if (ticket.Status != TicketStatus.Pending &&
             ticket.Status != TicketStatus.Analyzing)
@@ -53,7 +55,17 @@ public sealed class AnalyzeTicketService
                 "Only pending or analyzing tickets can be analyzed.");
         }
 
-        ticket.ApplyAnalysis(category, priority);
+        if (ticket.DepartmentId is not Guid departmentId ||
+            departmentId == Guid.Empty)
+        {
+            return Result.Failure(
+                "Ticket has no department assigned.");
+        }
+
+        ticket.ApplyAnalysis(
+            category,
+            priority,
+            departmentId);
 
         await _ticketRepository.SaveChangesAsync(cancellationToken);
 

@@ -26,7 +26,6 @@ function TicketList({
   onCreateTicket,
 }: TicketListProps) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
-
   const [pagination, setPagination] =
     useState<PagedResponse<Ticket> | null>(null);
 
@@ -80,15 +79,15 @@ function TicketList({
   }, [filters, searchTerm, requestVersion]);
 
   function updateFilter<K extends keyof TicketFilters>(
-    key: K,
-    value: TicketFilters[K]
-  ) {
-    setFilters((previous) => ({
-      ...previous,
-      [key]: value,
-      page: 1,
-    }));
-  }
+  key: K,
+  value: TicketFilters[K]
+) {
+  setFilters((previous) => ({
+    ...previous,
+    page: 1,
+    [key]: value,
+  }));
+}
 
   function getStatusLabel(status: TicketStatus): string {
     return Object.entries(TicketStatus)
@@ -105,49 +104,155 @@ function TicketList({
       .find(([, value]) => value === category)?.[0] ?? "Unknown";
   }
 
+  function getStatusClass(status: TicketStatus): string {
+    const label = getStatusLabel(status).toLowerCase();
+
+    if (label === "open") return "status-badge status-open";
+    if (label === "inprogress") return "status-badge status-progress";
+    if (label === "resolved") return "status-badge status-resolved";
+    if (label === "closed") return "status-badge status-closed";
+
+    return "status-badge";
+  }
+
+  function getPriorityClass(priority: TicketPriority): string {
+    const label = getPriorityLabel(priority).toLowerCase();
+
+    if (label === "low") return "priority-badge priority-low";
+    if (label === "medium") return "priority-badge priority-medium";
+    if (label === "high") return "priority-badge priority-high";
+    if (label === "critical") return "priority-badge priority-critical";
+
+    return "priority-badge";
+  }
+
   const isCustomer = role === "Customer";
   const isAdmin = role === "Admin";
 
   return (
-    <section>
-      <div>
-        <h2>Tickets</h2>
+    <section className="ticket-list">
+      <div className="ticket-toolbar">
+        <div>
+          <span className="eyebrow">SUPPORT OVERVIEW</span>
+          <h2 className="ticket-section-title">All tickets</h2>
+          <p className="ticket-section-description">
+            Track and manage your support requests.
+          </p>
+        </div>
 
-        {isCustomer && (
-          <button
-            type="button"
-            onClick={onCreateTicket}
-          >
-            Create Ticket
-          </button>
-        )}
+        <div className="ticket-toolbar-actions">
+          <span className="ticket-total">
+            {pagination?.totalCount ?? 0} tickets
+          </span>
+
+          {isCustomer && (
+            <button
+              className="button button-primary"
+              type="button"
+              onClick={onCreateTicket}
+            >
+              <span aria-hidden="true">＋</span>
+              Create Ticket
+            </button>
+          )}
+        </div>
       </div>
 
-      <div>
-        <label htmlFor="ticket-search">Search</label>
+      <div className="ticket-filter-panel">
+        <div className="ticket-search-field">
+          <label htmlFor="ticket-search">Search tickets</label>
+          <div className="search-input-wrapper">
+            <span aria-hidden="true">⌕</span>
+            <input
+              id="ticket-search"
+              type="text"
+              maxLength={200}
+              value={searchTerm}
+              onChange={(event) => {
+                setSearchTerm(event.target.value);
 
-        <input
-          id="ticket-search"
-          type="text"
-          maxLength={200}
-          value={searchTerm}
-          onChange={(event) => {
-            setSearchTerm(event.target.value);
+                setFilters((previous) => ({
+                  ...previous,
+                  page: 1,
+                }));
+              }}
+              placeholder="Search by ticket title..."
+            />
+          </div>
+        </div>
 
-            setFilters((previous) => ({
-              ...previous,
-              page: 1,
-            }));
-          }}
-          placeholder="Search tickets..."
-        />
+        <div className="ticket-filter-field">
+          <label htmlFor="ticket-status">Status</label>
+          <select
+            id="ticket-status"
+            value={filters.status ?? ""}
+            onChange={(event) =>
+              updateFilter(
+                "status",
+                event.target.value
+                  ? Number(event.target.value) as TicketStatus
+                  : undefined
+              )
+            }
+          >
+            <option value="">All statuses</option>
+            {Object.entries(TicketStatus)
+              .filter(([key]) => Number.isNaN(Number(key)))
+              .map(([key, value]) => (
+                <option key={key} value={value}>{key}</option>
+              ))}
+          </select>
+        </div>
+
+        <div className="ticket-filter-field">
+          <label htmlFor="ticket-priority">Priority</label>
+          <select
+            id="ticket-priority"
+            value={filters.priority ?? ""}
+            onChange={(event) =>
+              updateFilter(
+                "priority",
+                event.target.value
+                  ? Number(event.target.value) as TicketPriority
+                  : undefined
+              )
+            }
+          >
+            <option value="">All priorities</option>
+            {Object.entries(TicketPriority)
+              .filter(([key]) => Number.isNaN(Number(key)))
+              .map(([key, value]) => (
+                <option key={key} value={value}>{key}</option>
+              ))}
+          </select>
+        </div>
+
+        <div className="ticket-filter-field">
+          <label htmlFor="ticket-category">Category</label>
+          <select
+            id="ticket-category"
+            value={filters.category ?? ""}
+            onChange={(event) =>
+              updateFilter(
+                "category",
+                event.target.value
+                  ? Number(event.target.value) as TicketCategory
+                  : undefined
+              )
+            }
+          >
+            <option value="">All categories</option>
+            {Object.entries(TicketCategory)
+              .filter(([key]) => Number.isNaN(Number(key)))
+              .map(([key, value]) => (
+                <option key={key} value={value}>{key}</option>
+              ))}
+          </select>
+        </div>
 
         {isAdmin && (
-          <>
-            <label htmlFor="ticket-human-review">
-              Human Review
-            </label>
-
+          <div className="ticket-filter-field">
+            <label htmlFor="ticket-human-review">Human Review</label>
             <select
               id="ticket-human-review"
               value={
@@ -164,209 +269,160 @@ function TicketList({
                 )
               }
             >
-              <option value="">All Tickets</option>
-              <option value="true">Requires Human Review</option>
-              <option value="false">Normal Tickets</option>
+              <option value="">All tickets</option>
+              <option value="true">Requires review</option>
+              <option value="false">Normal tickets</option>
             </select>
-          </>
+          </div>
         )}
-
-        <label htmlFor="ticket-status">Status</label>
-
-        <select
-          id="ticket-status"
-          value={filters.status ?? ""}
-          onChange={(event) =>
-            updateFilter(
-              "status",
-              event.target.value
-                ? Number(event.target.value) as TicketStatus
-                : undefined
-            )
-          }
-        >
-          <option value="">All statuses</option>
-
-          {Object.entries(TicketStatus)
-            .filter(([key]) => Number.isNaN(Number(key)))
-            .map(([key, value]) => (
-              <option key={key} value={value}>
-                {key}
-              </option>
-            ))}
-        </select>
-
-        <label htmlFor="ticket-priority">Priority</label>
-
-        <select
-          id="ticket-priority"
-          value={filters.priority ?? ""}
-          onChange={(event) =>
-            updateFilter(
-              "priority",
-              event.target.value
-                ? Number(event.target.value) as TicketPriority
-                : undefined
-            )
-          }
-        >
-          <option value="">All priorities</option>
-
-          {Object.entries(TicketPriority)
-            .filter(([key]) => Number.isNaN(Number(key)))
-            .map(([key, value]) => (
-              <option key={key} value={value}>
-                {key}
-              </option>
-            ))}
-        </select>
-
-        <label htmlFor="ticket-category">Category</label>
-
-        <select
-          id="ticket-category"
-          value={filters.category ?? ""}
-          onChange={(event) =>
-            updateFilter(
-              "category",
-              event.target.value
-                ? Number(event.target.value) as TicketCategory
-                : undefined
-            )
-          }
-        >
-          <option value="">All categories</option>
-
-          {Object.entries(TicketCategory)
-            .filter(([key]) => Number.isNaN(Number(key)))
-            .map(([key, value]) => (
-              <option key={key} value={value}>
-                {key}
-              </option>
-            ))}
-        </select>
       </div>
 
       {error && (
-        <p role="alert" style={{ color: "red" }}>
+        <div className="alert alert-error ticket-error" role="alert">
           {error}
-        </p>
-      )}
-
-      {loading ? (
-        <p>Loading tickets...</p>
-      ) : tickets.length === 0 ? (
-        <p>No tickets found.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Title</th>
-              <th>Status</th>
-              <th>Priority</th>
-              <th>Category</th>
-
-              {isAdmin && <th>Human Review</th>}
-
-              <th>Created At</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {tickets.map((ticket) => (
-              <tr key={ticket.id}>
-                <td>{ticket.title}</td>
-
-                <td>
-                  {getStatusLabel(ticket.status)}
-                </td>
-
-                <td>
-                  {getPriorityLabel(ticket.priority)}
-                </td>
-
-                <td>
-                  {getCategoryLabel(ticket.category)}
-                </td>
-
-                {isAdmin && (
-                  <td>
-                    {ticket.requiresHumanReview
-                      ? "Requires Review"
-                      : "No"}
-                  </td>
-                )}
-
-                <td>
-                  {new Date(
-                    ticket.createdAtUtc
-                  ).toLocaleString()}
-                </td>
-
-                <td>
-                  <button
-                    type="button"
-                    onClick={() => onSelectTicket(ticket.id)}
-                  >
-                    View Details
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      {pagination && (
-        <div>
-          <p>
-            Page {pagination.currentPage} of {pagination.totalPages}
-            {" | "}
-            Total: {pagination.totalCount}
-          </p>
-
-          <button
-            type="button"
-            disabled={
-              !pagination.hasPreviousPage || loading
-            }
-            onClick={() =>
-              updateFilter(
-                "page",
-                pagination.currentPage - 1
-              )
-            }
-          >
-            Previous
-          </button>
-
-          <button
-            type="button"
-            disabled={
-              !pagination.hasNextPage || loading
-            }
-            onClick={() =>
-              updateFilter(
-                "page",
-                pagination.currentPage + 1
-              )
-            }
-          >
-            Next
-          </button>
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={() =>
-          setRequestVersion((version) => version + 1)
-        }
-        disabled={loading}
-      >
-        Refresh
-      </button>
+      <div className="ticket-table-container">
+        {loading ? (
+          <div className="ticket-state">
+            <div className="loading-spinner" />
+            <p>Loading tickets...</p>
+          </div>
+        ) : tickets.length === 0 ? (
+          <div className="ticket-state">
+            <div className="empty-state-icon">▤</div>
+            <h3>No tickets found</h3>
+            <p>Try changing your filters or search keywords.</p>
+          </div>
+        ) : (
+          <div className="ticket-table-scroll">
+            <table className="ticket-table">
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Status</th>
+                  <th>Priority</th>
+                  <th>Category</th>
+                  {isAdmin && <th>Human Review</th>}
+                  <th>Created</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {tickets.map((ticket) => (
+                  <tr key={ticket.id}>
+                    <td>
+                      <div className="ticket-title-cell">
+                        <span className="ticket-row-icon">#</span>
+                        <div>
+                          <strong>{ticket.title}</strong>
+                          <span>{ticket.id.slice(0, 8)}</span>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td>
+                      <span className={getStatusClass(ticket.status)}>
+                        {getStatusLabel(ticket.status)}
+                      </span>
+                    </td>
+
+                    <td>
+                      <span className={getPriorityClass(ticket.priority)}>
+                        {getPriorityLabel(ticket.priority)}
+                      </span>
+                    </td>
+
+                    <td>
+                      <span className="ticket-category">
+                        {getCategoryLabel(ticket.category)}
+                      </span>
+                    </td>
+
+                    {isAdmin && (
+                      <td>
+                        {ticket.requiresHumanReview ? (
+                          <span className="review-badge review-required">
+                            <span className="review-dot" />
+                            Required
+                          </span>
+                        ) : (
+                          <span className="review-badge review-normal">
+                            Normal
+                          </span>
+                        )}
+                      </td>
+                    )}
+
+                    <td>
+                      <span className="ticket-date">
+                        {new Date(ticket.createdAtUtc).toLocaleDateString()}
+                      </span>
+                    </td>
+
+                    <td>
+                      <button
+                        className="ticket-view-button"
+                        type="button"
+                        onClick={() => onSelectTicket(ticket.id)}
+                      >
+                        View <span aria-hidden="true">→</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="ticket-pagination">
+        <div className="pagination-info">
+          Showing <strong>{tickets.length}</strong> of{" "}
+          <strong>{pagination?.totalCount ?? 0}</strong> tickets
+          {pagination && (
+            <span>
+              {" "}· Page {pagination.currentPage} of {pagination.totalPages}
+            </span>
+          )}
+        </div>
+
+        <div className="pagination-actions">
+          <button
+            className="button button-secondary"
+            type="button"
+            disabled={!pagination?.hasPreviousPage || loading}
+            onClick={() =>
+              updateFilter("page", pagination!.currentPage - 1)
+            }
+          >
+            ← Previous
+          </button>
+
+          <button
+            className="button button-secondary"
+            type="button"
+            disabled={!pagination?.hasNextPage || loading}
+            onClick={() =>
+              updateFilter("page", pagination!.currentPage + 1)
+            }
+          >
+            Next →
+          </button>
+
+          <button
+            className="button button-secondary refresh-button"
+            type="button"
+            onClick={() => setRequestVersion((version) => version + 1)}
+            disabled={loading}
+          >
+            ↻ Refresh
+          </button>
+        </div>
+      </div>
     </section>
   );
 }

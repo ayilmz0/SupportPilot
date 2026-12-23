@@ -345,6 +345,7 @@ public class TicketsController : ControllerBase
         });
     }
 
+
     [Authorize(Roles = "SupportAgent")]
     [HttpPut("{ticketId:guid}/analyze")]
     public async Task<IActionResult> Analyze(

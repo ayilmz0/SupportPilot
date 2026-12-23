@@ -158,16 +158,22 @@ public sealed class OpenRouterAiTicketAnalysisService
             throw new InvalidOperationException(
                 "OpenRouter analysis could not be parsed.");
 
+        // Category validation
         if (!Enum.TryParse<TicketCategory>(
-                analysis.Category,
+                analysis.Category?.Trim(),
                 true,
                 out var category) ||
             !Enum.IsDefined(category))
         {
+            _logger.LogWarning(
+                "Invalid AI category received. Raw category: {Category}",
+                analysis.Category ?? "<null>");
+
             throw new InvalidOperationException(
-                "OpenRouter returned an invalid ticket category.");
+                $"OpenRouter returned an invalid ticket category: '{analysis.Category}'.");
         }
 
+        // Priority validation
         if (!Enum.TryParse<TicketPriority>(
                 analysis.Priority,
                 true,
@@ -178,6 +184,7 @@ public sealed class OpenRouterAiTicketAnalysisService
                 "OpenRouter returned an invalid ticket priority.");
         }
 
+        // Department validation
         if (analysis.DepartmentId == Guid.Empty ||
             departments.All(d => d.Id != analysis.DepartmentId))
         {
@@ -185,6 +192,7 @@ public sealed class OpenRouterAiTicketAnalysisService
                 "OpenRouter selected an invalid department.");
         }
 
+        // Confidence validation
         if (double.IsNaN(analysis.Confidence) ||
             double.IsInfinity(analysis.Confidence) ||
             analysis.Confidence is < 0 or > 1)
@@ -193,6 +201,7 @@ public sealed class OpenRouterAiTicketAnalysisService
                 "OpenRouter returned an invalid confidence score.");
         }
 
+        // Reason validation
         if (string.IsNullOrWhiteSpace(analysis.Reason))
             throw new InvalidOperationException(
                 "OpenRouter did not provide an analysis reason.");

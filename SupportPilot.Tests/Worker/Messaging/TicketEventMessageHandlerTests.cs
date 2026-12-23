@@ -23,6 +23,7 @@ public sealed class TicketEventMessageHandlerTests
         "ticket.dead";
 
     private readonly IRedisService _redisService;
+    private readonly IMessagePublisher _messagePublisher;
     private readonly ITicketEventMessageAcknowledger _acknowledger;
     private readonly IChannel _channel;
     private readonly TicketEventMessageHandler _handler;
@@ -32,8 +33,11 @@ public sealed class TicketEventMessageHandlerTests
     public TicketEventMessageHandlerTests()
     {
         _redisService = Substitute.For<IRedisService>();
+        _messagePublisher = Substitute.For<IMessagePublisher>();
+
         _acknowledger =
             Substitute.For<ITicketEventMessageAcknowledger>();
+
         _channel = Substitute.For<IChannel>();
 
         _analyzeAndAssignTicketService =
@@ -53,6 +57,7 @@ public sealed class TicketEventMessageHandlerTests
         services.AddLogging();
 
         services.AddSingleton(_redisService);
+        services.AddSingleton(_messagePublisher);
         services.AddSingleton(_analyzeAndAssignTicketService);
 
         services.Configure<OpenRouterSettings>(options =>
