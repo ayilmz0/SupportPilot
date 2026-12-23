@@ -8,7 +8,6 @@ namespace SupportPilot.Infrastructure.Messaging;
 public sealed class RabbitMqMessagePublisher : IMessagePublisher
 {
     private const string ExchangeName = "supportpilot.events";
-    private const string QueueName = "supportpilot.ticket.created.v2";
 
     private readonly RabbitMqConnection _connection;
     private readonly ILogger<RabbitMqMessagePublisher> _logger;
@@ -29,9 +28,11 @@ public sealed class RabbitMqMessagePublisher : IMessagePublisher
         ArgumentNullException.ThrowIfNull(message);
 
         if (string.IsNullOrWhiteSpace(routingKey))
+        {
             throw new ArgumentException(
                 "Routing key cannot be empty.",
                 nameof(routingKey));
+        }
 
         var channelOptions = new CreateChannelOptions(
             publisherConfirmationsEnabled: true,
@@ -46,26 +47,6 @@ public sealed class RabbitMqMessagePublisher : IMessagePublisher
             type: ExchangeType.Direct,
             durable: true,
             autoDelete: false,
-            cancellationToken: cancellationToken);
-
-        var mainQueueArguments = new Dictionary<string, object?>
-        {
-            ["x-dead-letter-exchange"] = "supportpilot.ticket.retry.exchange",
-            ["x-dead-letter-routing-key"] = "ticket.retry"
-        };
-
-        await channel.QueueDeclareAsync(
-            queue: QueueName,
-            durable: true,
-            exclusive: false,
-            autoDelete: false,
-            arguments: mainQueueArguments,
-            cancellationToken: cancellationToken);
-
-        await channel.QueueBindAsync(
-            queue: QueueName,
-            exchange: ExchangeName,
-            routingKey: routingKey,
             cancellationToken: cancellationToken);
 
         var body = JsonSerializer.SerializeToUtf8Bytes(

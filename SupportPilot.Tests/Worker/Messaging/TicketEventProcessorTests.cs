@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using SupportPilot.Application.Common.Interfaces;
-using SupportPilot.Application.Common.Interfaces.AI;
 using SupportPilot.Application.Events.Tickets;
 using SupportPilot.Application.Features.AI.Analysis;
 using SupportPilot.Infrastructure.AI;
@@ -15,6 +14,7 @@ namespace SupportPilot.Tests.Worker.Messaging;
 public sealed class TicketEventProcessorTests
 {
     private readonly IRedisService _redisService;
+    private readonly IMessagePublisher _messagePublisher;
     private readonly ILogger<TicketEventProcessor> _logger;
     private readonly IAnalyzeAndAssignTicketService _analysisService;
     private readonly TicketEventProcessor _processor;
@@ -23,6 +23,7 @@ public sealed class TicketEventProcessorTests
     public TicketEventProcessorTests()
     {
         _redisService = Substitute.For<IRedisService>();
+        _messagePublisher = Substitute.For<IMessagePublisher>();
         _logger = Substitute.For<ILogger<TicketEventProcessor>>();
         _analysisService = Substitute.For<IAnalyzeAndAssignTicketService>();
 
@@ -38,6 +39,7 @@ public sealed class TicketEventProcessorTests
 
         _processor = new TicketEventProcessor(
             _redisService,
+            _messagePublisher,
             _logger,
             _analysisService,
             Options.Create(new OpenRouterSettings
@@ -62,8 +64,7 @@ public sealed class TicketEventProcessorTests
         return $"supportpilot:processed:ticket-created:{_ticketEvent.TicketId}";
     }
 
-    [Fact]
-    public async Task ProcessAsync_NewEvent_ShouldReturnProcessed()
+    private void SetupSuccessfulRedisProcessing()
     {
         _redisService
             .GetAsync(GetIdempotencyKey(), Arg.Any<CancellationToken>())
@@ -84,6 +85,12 @@ public sealed class TicketEventProcessorTests
                 Arg.Any<TimeSpan>(),
                 Arg.Any<CancellationToken>())
             .Returns(true);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_NewEvent_ShouldReturnProcessed()
+    {
+        SetupSuccessfulRedisProcessing();
 
         var result = await _processor.ProcessAsync(SerializeEvent());
 
@@ -108,10 +115,88 @@ public sealed class TicketEventProcessorTests
             TimeSpan.FromDays(7),
             Arg.Any<CancellationToken>());
 
+        await _messagePublisher.DidNotReceive()
+            .PublishAsync(
+                Arg.Any<TicketAssignedEvent>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>());
+
         await _redisService.DidNotReceive().SetAsync(
             Arg.Any<string>(),
             Arg.Any<string>(),
             Arg.Any<TimeSpan>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProcessAsync_AssignedTicket_ShouldPublishAssignmentEvent()
+    {
+        SetupSuccessfulRedisProcessing();
+
+        var agentId = Guid.NewGuid();
+        var departmentId = Guid.NewGuid();
+
+        _analysisService
+            .ExecuteAsync(
+                _ticketEvent.TicketId,
+                0.75,
+                Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(
+                new TicketAutoAssignmentOutcome(
+                    TicketAutoAssignmentStatus.Assigned,
+                    "AI assignment successful.",
+                    0.95,
+                    departmentId,
+                    agentId)));
+
+        var result = await _processor.ProcessAsync(SerializeEvent());
+
+        Assert.Equal(TicketEventProcessingResult.Processed, result);
+
+        await _messagePublisher.Received(1).PublishAsync(
+            Arg.Is<TicketAssignedEvent>(assignedEvent =>
+                assignedEvent.TicketId == _ticketEvent.TicketId &&
+                assignedEvent.AgentId == agentId &&
+                assignedEvent.DepartmentId == departmentId &&
+                assignedEvent.TicketTitle == _ticketEvent.Title),
+            "ticket.assigned",
+            Arg.Any<CancellationToken>());
+
+        await _redisService.Received(1).CompleteIfValueMatchesAsync(
+            GetIdempotencyKey(),
+            Arg.Any<string>(),
+            TimeSpan.FromDays(7),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ProcessAsync_AssignedTicketWithMissingIds_ShouldThrowAndRemoveLock()
+    {
+        SetupSuccessfulRedisProcessing();
+
+        _analysisService
+            .ExecuteAsync(
+                _ticketEvent.TicketId,
+                0.75,
+                Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(
+                new TicketAutoAssignmentOutcome(
+                    TicketAutoAssignmentStatus.Assigned,
+                    "Invalid assignment.",
+                    0.95)));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _processor.ProcessAsync(SerializeEvent()));
+
+        await _messagePublisher.DidNotReceive()
+            .PublishAsync(
+                Arg.Any<TicketAssignedEvent>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>());
+
+        await _redisService.Received(1).RemoveIfValueMatchesAsync(
+            GetIdempotencyKey(),
+            Arg.Any<string>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -130,6 +215,12 @@ public sealed class TicketEventProcessorTests
             Arg.Any<Guid>(),
             Arg.Any<double>(),
             Arg.Any<CancellationToken>());
+
+        await _messagePublisher.DidNotReceive()
+            .PublishAsync(
+                Arg.Any<TicketAssignedEvent>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>());
 
         await _redisService.DidNotReceive().SetAsync(
             Arg.Any<string>(),
@@ -175,6 +266,12 @@ public sealed class TicketEventProcessorTests
             Arg.Any<Guid>(),
             Arg.Any<double>(),
             Arg.Any<CancellationToken>());
+
+        await _messagePublisher.DidNotReceive()
+            .PublishAsync(
+                Arg.Any<TicketAssignedEvent>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>());
 
         await _redisService.DidNotReceive().SetAsync(
             Arg.Any<string>(),

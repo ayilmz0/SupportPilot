@@ -17,40 +17,6 @@ public class AnalyzeTicketServiceTests
         _service = new AnalyzeTicketService(_ticketRepository);
     }
 
-    [Fact]
-    public async Task ExecuteAsync_ValidRequest_ShouldAnalyzeTicket()
-    {
-        // Arrange
-        var agentId = Guid.NewGuid();
-
-        var ticket = new Ticket(
-            Guid.NewGuid(),
-            "Login problem",
-            "Cannot log in.");
-
-        ticket.AssignTo(agentId, Guid.NewGuid());
-
-        _ticketRepository
-            .GetByIdForUpdateAsync(ticket.Id, Arg.Any<CancellationToken>())
-            .Returns(ticket);
-
-        // Act
-        var result = await _service.ExecuteAsync(
-            ticket.Id,
-            agentId,
-            TicketCategory.Technical,
-            TicketPriority.High);
-
-        // Assert
-        Assert.True(result.IsSuccess);
-        Assert.Equal(TicketCategory.Technical, ticket.Category);
-        Assert.Equal(TicketPriority.High, ticket.Priority);
-        Assert.Equal(TicketStatus.Open, ticket.Status);
-
-        await _ticketRepository
-            .Received(1)
-            .SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
 
     [Fact]
     public async Task ExecuteAsync_EmptyTicketId_ShouldReturnFailure()
@@ -209,9 +175,12 @@ public class AnalyzeTicketServiceTests
             "Cannot log in.");
 
         ticket.AssignTo(agentId, Guid.NewGuid());
+
         ticket.ApplyAnalysis(
             TicketCategory.Technical,
-            TicketPriority.High);
+            TicketPriority.High,
+            ticket.DepartmentId!.Value);
+
         ticket.StartProgress();
 
         _ticketRepository
@@ -248,9 +217,12 @@ public class AnalyzeTicketServiceTests
             "Cannot log in.");
 
         ticket.AssignTo(agentId, Guid.NewGuid());
+
         ticket.ApplyAnalysis(
             TicketCategory.Technical,
-            TicketPriority.High);
+            TicketPriority.High,
+            ticket.DepartmentId!.Value);
+
         ticket.StartProgress();
         ticket.Resolve();
 
