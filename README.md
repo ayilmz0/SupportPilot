@@ -205,9 +205,7 @@ Open                     Admin Intervention
                  |
                  v
               Resolved
-                 |
-                 v
-               Closed
+               
 ```
 
 Administrators can manually assign tickets to eligible support agents and departments.
